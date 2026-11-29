@@ -6,6 +6,13 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- Web UI in Portuguese (Brazil), `main/i18n/pt.json`. Selected automatically
+  for `pt-*` browsers and available in the language pickers. Product names and
+  established technical terms (gateway, firewall, uplink, exit node, subnet
+  routes, auth key, …) are kept in English.
+
 ## [3.1.3] - 2026-11-28
 
 ### Fixed

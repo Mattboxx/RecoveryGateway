@@ -56,8 +56,8 @@ redirect repository holding only the 3.0.28 transition release.
 
 ## Web UI languages
 
-The current 3.x `firmware.bin` carries all six Web UI languages (English,
-Italiano, Español, 简体中文, Français and Deutsch) and the W5500 Ethernet driver. The 2.x line
+The current 3.x `firmware.bin` carries all seven Web UI languages (English,
+Italiano, Español, 简体中文, Français, Deutsch and Português) and the W5500 Ethernet driver. The 2.x line
 shipped one image per language (`firmware-it.bin`, `firmware-es.bin`,
 `firmware-zh.bin`) and a separate `firmware-eth.bin`; those names are not
 used by 3.x releases.
