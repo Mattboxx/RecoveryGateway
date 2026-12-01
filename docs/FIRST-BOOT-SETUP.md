@@ -18,7 +18,7 @@ removed. A factory reset erases everything, so the setup returns.
    (XXXX: last characters of the gateway's MAC address).
 2. The setup page opens by itself on most phones and PCs. If not, open
    **http://192.168.4.1/**. It appears in the browser's language (English,
-   Italiano, Español, 简体中文, Français, Deutsch); the picker at the top
+   Italiano, Español, 简体中文, Français, Deutsch, Português); the picker at the top
    changes it.
 3. **Pair:** press the **BOOT** button on the board once. Without a reachable
    button, connect USB, open a serial console at 115200 baud and type the

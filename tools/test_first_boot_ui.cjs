@@ -20,7 +20,7 @@ const LABEL = Buffer.from('mattboxx-tailnet-gateway-setup-v1');
 const SECRETS = { admin: 'Blue-Lantern-42-river', wifi: 'home-wifi-passphrase-9', key: 'synthetic-headscale-preauth-0123456789' };
 const shots = process.argv[2];
 /* Every shipped language (main/i18n/languages.json) plus English. */
-const LOCALES = ['en-US'].concat(Object.keys(require('../main/i18n/languages.json')).map(c => ({ it: 'it-IT', es: 'es-ES', zh: 'zh-CN', fr: 'fr-FR', de: 'de-DE' })[c] || c));
+const LOCALES = ['en-US'].concat(Object.keys(require('../main/i18n/languages.json')).map(c => ({ it: 'it-IT', es: 'es-ES', zh: 'zh-CN', fr: 'fr-FR', de: 'de-DE', pt: 'pt-BR' })[c] || c));
 
 function mockGateway(opts = {}) {
   const g = { sid: '', key: null, state: 'none', seq: 0, wifi: 'idle', polls: 0, bodies: [], finish: null, busy: !!opts.busy, codeFails: 0 };
