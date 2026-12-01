@@ -107,6 +107,12 @@ void tcp_tmr(void) {}
 struct udp_pcb *udp_pcbs;
 static struct netif sta,ap,wg;
 static bool ethernet_case;
+typedef struct {uint32_t network; uint8_t prefix_len;} tailscale_accepted_route_t;
+static bool tailscale_accept_routes;
+static bool accepted_route_lookup(uint32_t ip,tailscale_accepted_route_t *r) {
+    if ((ip & 0xffff0000u) != 0x0a140000u) return false;
+    *r = (tailscale_accepted_route_t){0x0a140000u,16}; return true;
+}
 static struct netif *find_wg_netif(void) { return &wg; }
 static struct netif *eth_uplink_selected_lwip(void) { return ethernet_case ? &sta : NULL; }
 static struct netif *cell_uplink_selected_lwip(void) { return NULL; }
@@ -286,6 +292,22 @@ int main(int argc,char **argv) {
     addr.addr=lwip_htonl(0xc0000301);ip_addr_copy_from_ip4(ap.ip_addr,addr);ip_addr_copy_from_ip4(ap.netmask,mask);
     addr.addr=lwip_htonl(0x64400001);ip_addr_copy_from_ip4(wg.ip_addr,addr);ip_addr_copy_from_ip4(wg.netmask,mask);
     sta.next=&ap;ap.next=&wg;netif_list=netif_default=&sta;wg.output=output;
+    if(!strcmp(argv[1],"accepted-subnet")) {
+        assert(ip_napt_enable_netif(&ap,1));
+        for(unsigned enabled=0;enabled<2;enabled++) {
+            struct pbuf *p=packet(proto,0xc0000363,0,proto==6?20:8);
+            struct ip_hdr *h=p->payload;
+            h->dest.addr=lwip_htonl(0x0a140163);
+            if(proto==6)((uint8_t*)p->payload)[33]=2; /* SYN */
+            tailscale_accept_routes=enabled;
+            assert(__wrap_ip_napt_forward(p,h,&ap,&wg)==ERR_OK);
+            assert(h->src.addr==(proto==6 && enabled ? lwip_htonl(0xc0000363) : netif_ip4_addr(&wg)->addr));
+            pbuf_free(p);
+        }
+        assert(ip_napt_enable_netif(&ap,0));
+        puts("PASS: actual SDK TCP tuple retained only for an accepted subnet; UDP keeps NAPT");
+        return 0;
+    }
     if(!strcmp(argv[1],"napt-startup-faults")) {
         struct sys_timeo **timers=sys_timeouts_get_next_timeout();
         watch_tables=true;
@@ -458,7 +480,7 @@ with tempfile.TemporaryDirectory(prefix='tailnet-sdk-') as directory:
     if os.environ.get('TAILNET_SANITIZE')=='1':flags+=['-fsanitize=address,undefined','-fno-omit-frame-pointer']
     implementation=[str(ROOT/'main/tailnet_reassembly.c'), str(generated/'ip4_napt.c'), str(generated/'timeouts.c')]
     subprocess.run([os.environ.get('CC','gcc'),*flags,str(path/'test.c'),*implementation,*(str(sdk/'src'/f) for f in files),'-o',str(binary)],check=True)
-    for scenario in ('napt-startup-faults','ap-stopped','ethernet-ap-stopped','plain','fragment','short','split','split-oom','complete','denied','oom','bad-checksum',
+    for scenario in ('accepted-subnet','napt-startup-faults','ap-stopped','ethernet-ap-stopped','plain','fragment','short','split','split-oom','complete','denied','oom','bad-checksum',
                      'interface-isolation','protocol-isolation','native-isolation','overlap','expiry','capacity',
                      'expiry-queue-failure','expiry-wrap','chain-capacity','mutations'):
         for proto in (6,17):

@@ -1241,6 +1241,14 @@ static err_t napt_forward(struct pbuf *p, struct ip_hdr *iphdr, struct netif *in
             return ERR_OK;
         }
 
+        /* Adapted from And137/RecoveryGateway, GPL-3.0-only.
+         * Keep TCP reply tuples toward accepted peer subnets, as for a
+         * Tailnet peer address. Explicit Service Gateway mappings above
+         * retain their own NAPT. Exit-node /0 is never a subnet match. */
+        tailscale_accepted_route_t accepted;
+        if (wg && outp == wg && proto == 6 && tailscale_accept_routes &&
+            accepted_route_lookup(dest_hbo, &accepted)) return ERR_OK;
+
         /* SNAT advertised subnet routes (opt-in, tailscale --snat-subnet-routes
          * semantics, default OFF), and always SNAT exit-node egress. A packet
          * forwarded FROM the tunnel (WG netif)
