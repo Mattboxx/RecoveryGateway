@@ -8,6 +8,7 @@ Implemented: accepted-subnet TCP NAPT correction, optional bounded relay, Networ
 
 Next: check the latest CI for PR #59; retain the exact tested image and its private manifest. Investigate the independently reproduced large-UDP Service Gateway return failure before a stable promotion. It also reproduces on the previous stable firmware; it is not the multicast payload limit. Keep the PR draft until remaining qualification is resolved. Exact evidence, hashes, device state, recovery and continuation commands: ignored `build/nat-multicast/RESUME.md`. Do not rebuild from the legacy dirty Documents checkout. No release or Main merge has been performed.
 
+
 ## Active — 3.0.26-beta.2 tailnet reach (2026-11-18)
 
 - Published 2026-11-18 as the pre-release `v3.0.26-beta.2` (source `e80270f`, MicroLink `719139e`; branches `feat/3026-20261118` pushed to both forks; 3.0.25 stays Latest). It includes the fix for "reason=peer-id": node IDs above 2^53 (`ml_json_id.c`).
