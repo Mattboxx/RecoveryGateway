@@ -56,6 +56,8 @@ static uint32_t swap32(uint32_t x) { return ((x&255)<<24)|((x&0xff00)<<8)|((x>>8
 #define lwip_htonl swap32
 #define lwip_ntohs(x) ((uint16_t)(((x)>>8)|((x)<<8)))
 #define netif_ip4_addr(n) (&(n)->ip)
+#define NETIF_NO_INDEX 0
+#define netif_get_index(n) ((unsigned char)((n)->num+1))
 #define IP_OFFMASK 0x1fff
 static uint16_t pbuf_copy_partial(const struct pbuf *p,void *to,uint16_t length,uint16_t offset) {
     uint16_t copied=0;
@@ -159,8 +161,8 @@ int main(void) {
 with tempfile.TemporaryDirectory(prefix='tailnet-core-') as directory:
     path=Path(directory); (path/'lwip').mkdir()
     (path/'esp_err.h').write_text('/* fixture supplies esp_err_t */\n',encoding='utf-8')
-    (path/'lwip/pbuf.h').write_text('#pragma once\nstruct pbuf { struct pbuf *next; void *payload; unsigned short len,tot_len; };\n',encoding='utf-8')
-    (path/'lwip/netif.h').write_text('#pragma once\nstruct netif { char name[2]; unsigned char napt; struct { unsigned addr; } ip; };\n',encoding='utf-8')
+    (path/'lwip/pbuf.h').write_text('#pragma once\nstruct pbuf { struct pbuf *next; void *payload; unsigned short len,tot_len; unsigned char if_idx; };\n',encoding='utf-8')
+    (path/'lwip/netif.h').write_text('#pragma once\nstruct netif { char name[2]; unsigned char napt,num; struct { unsigned addr; } ip; };\n',encoding='utf-8')
     (path/'test.c').write_text('#include "lwip/netif.h"\n'+fixture+conflicts+policy+functions+core+tests,encoding='utf-8')
     flags=['-std=c11','-Wall','-Wextra','-Werror','-I',str(path),'-I',str(ROOT/'main'),f'-DEARLY_FILTER={int(early_filter)}']
     if os.environ.get('TAILNET_SANITIZE')=='1':flags+=['-fsanitize=address,undefined','-fno-omit-frame-pointer']
