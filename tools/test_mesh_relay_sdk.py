@@ -19,6 +19,9 @@ constants = {n.targets[0].id: ast.literal_eval(n.value) for n in tree.body
 options = constants['options'].replace('#define LWIP_TCP 1', '#define LWIP_TCP 0')
 options = options.replace('#define IP_FORWARD 1', '#define IP_FORWARD 0')
 options = options.replace('#define IP_NAPT 1', '#define IP_NAPT 0')
+input_source = (ROOT / 'main/tailnet_input.c').read_text(encoding='utf-8')
+metadata = 'static void record_input_interface' + input_source.split(
+    'static void record_input_interface', 1)[1].split('\n}', 1)[0] + '\n}\n'
 
 PROGRAM = r'''
 #include <assert.h>
@@ -43,6 +46,7 @@ static void receive(void *arg, struct udp_pcb *pcb, struct pbuf *p,
                     const ip_addr_t *from, u16_t port) {
     (void)arg;(void)pcb;(void)from;(void)port;
     received++;
+    assert(p->if_idx == netif_get_index(ip_current_input_netif()));
     pbuf_free(p);
 }
 static void deliver(struct netif *in, unsigned dst_last) {
@@ -52,6 +56,8 @@ static void deliver(struct netif *in, unsigned dst_last) {
     bytes[19] = dst_last;
     struct pbuf *p = pbuf_alloc(PBUF_RAW, sizeof bytes, PBUF_RAM);
     assert(p && pbuf_take(p, bytes, sizeof bytes) == ERR_OK);
+    assert(p->if_idx == NETIF_NO_INDEX); /* Fresh decrypted tunnel pbuf. */
+    record_input_interface(p, in);
     assert(ip4_input(p, in) == ERR_OK);
 }
 int main(void) {
@@ -59,6 +65,10 @@ int main(void) {
     lan.next = &wg;
     lan.num = 0;wg.num = 1;
     lan.flags = wg.flags = NETIF_FLAG_UP | NETIF_FLAG_LINK_UP;
+    struct pbuf tagged={0};
+    record_input_interface(&tagged,&wg);assert(tagged.if_idx==netif_get_index(&wg));
+    record_input_interface(&tagged,&lan);assert(tagged.if_idx==netif_get_index(&wg));
+    record_input_interface(NULL,&wg);record_input_interface(&tagged,NULL);
     IP4_ADDR((ip4_addr_t *)netif_ip4_addr(&lan),192,0,2,1);
     IP4_ADDR((ip4_addr_t *)netif_ip4_netmask(&lan),255,255,255,0);
     IP4_ADDR((ip4_addr_t *)netif_ip4_addr(&wg),100,64,0,1);
@@ -84,7 +94,8 @@ with tempfile.TemporaryDirectory(prefix='relay-sdk-') as tmp:
     (path / 'arch/cc.h').write_text(constants['arch'], encoding='utf-8')
     (path / 'lwipopts.h').write_text(options, encoding='utf-8')
     (path / 'test_hooks.h').write_text('struct netif *test_route(const ip4_addr_t *,const ip4_addr_t *);\n', encoding='utf-8')
-    (path / 'test.c').write_text(PROGRAM, encoding='utf-8')
+    program = PROGRAM.replace('struct netif lan, wg;', metadata + '\nstruct netif lan, wg;')
+    (path / 'test.c').write_text(program, encoding='utf-8')
     binary = path / ('relay.exe' if os.name == 'nt' else 'relay')
     flags = ['-std=c11', '-Wall', '-Wextra', '-I', str(path), '-I', str(SDK / 'src/include')]
     if os.environ.get('MESH_RELAY_SANITIZE') == '1':

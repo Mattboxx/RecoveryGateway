@@ -14,6 +14,7 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- Record missing native-IP ingress metadata used by UDP packet-info consumers.
 - Preserve TCP source tuples toward explicitly accepted peer subnet routes,
   while retaining Service Gateway mappings and UDP/exit-node NAT behavior.
 

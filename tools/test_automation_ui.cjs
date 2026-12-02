@@ -1782,7 +1782,7 @@ async function main() {
     assert.equal(await f.page.evaluate(() => localStorage.getItem('ui-lang')), 'en');
     assert.deepEqual(f.errors, []); await f.context.close(); count++;
     // An unsupported browser language falls back to English.
-    f = await fixture(browser, { page: 'status', locale: 'pt-BR' });
+    f = await fixture(browser, { page: 'status', locale: 'pl-PL' });
     await f.page.waitForFunction(() => document.querySelector('#goal-grid .goal-tile'));
     assert.equal(await f.page.evaluate(() => document.documentElement.lang), 'en');
     assert.match(await f.page.locator('#wizard-card .card-title').textContent(), /What do you want to do\?/);
@@ -1964,12 +1964,12 @@ async function main() {
     await f.page.keyboard.press('Home');
     assert.deepEqual(await visibleGroups(), ['internet']);
     await f.page.keyboard.press('End');
-    assert.deepEqual(await visibleGroups(), ['services']);
+    assert.deepEqual(await visibleGroups(), ['multicast']);
     await f.page.evaluate(() => { location.hash = 'firewall'; });
     await f.page.waitForFunction(() => document.getElementById('page-firewall').classList.contains('active'));
     await f.page.evaluate(() => { location.hash = 'network'; });
     await f.page.waitForFunction(() => document.getElementById('page-network').classList.contains('active'));
-    assert.deepEqual(await visibleGroups(), ['services'], 'the last group is remembered');
+    assert.deepEqual(await visibleGroups(), ['multicast'], 'the last group is remembered');
     await f.page.evaluate(() => { location.hash = 'system/about'; });
     await f.page.waitForFunction(() => document.getElementById('page-system').classList.contains('active'));
     assert.equal(await f.page.locator('#page-system .subnav-tab[aria-selected="true"]').textContent(), 'About');
