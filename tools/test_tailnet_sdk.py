@@ -3,6 +3,8 @@
 LWIP_SOURCE points to the pinned ESP-IDF 6.1.0 lwIP tree.
 Transport endpoints, route selection and clock are fixtures, not a real VPN.
 Packets reach the SDK's actual IPv4 input and receive-DNAT implementation.
+The large-UDP case validates both NAT directions and transport checksums;
+its complete datagrams do not qualify a real fragmented tunnel.
 """
 from pathlib import Path
 import os
@@ -123,7 +125,7 @@ static bool tailscale_exit_server_active(void) { return false; }
 err_t __real_ip_napt_forward(struct pbuf *,struct ip_hdr *,struct netif *,struct netif *);
 static unsigned forwarded,local_packets;
 static unsigned replies;
-static uint8_t last_packet[256];
+static uint8_t last_packet[2048];
 static uint16_t last_size;
 static bool coalesce_failure;
 struct pbuf *__real_pbuf_coalesce(struct pbuf *p,pbuf_layer layer);
@@ -194,6 +196,19 @@ static struct pbuf *packet(uint8_t proto,uint32_t src,uint16_t offset,uint16_t p
     if(proto==6&&payload>=20)b[32]=0x50;
     if(proto==17&&payload>=8) { b[24]=payload>>8;b[25]=payload; }
     uint16_t sum=inet_chksum(b,20);memcpy(b+10,&sum,2);return p;
+}
+static void udp_checksum(struct pbuf *p) {
+    uint8_t *b=p->payload;ip4_addr_t src,dst;
+    memcpy(&src.addr,b+12,4);memcpy(&dst.addr,b+16,4);
+    b[26]=b[27]=0;assert(!pbuf_remove_header(p,20));
+    uint16_t sum=inet_chksum_pseudo(p,17,p->tot_len,&src,&dst);
+    assert(!pbuf_add_header(p,20));if(!sum)sum=0xffff;memcpy(b+26,&sum,2);
+}
+static void assert_udp_checksum(void) {
+    struct pbuf *p=pbuf_alloc(PBUF_RAW,last_size-20,PBUF_RAM);assert(p);
+    assert(pbuf_take(p,last_packet+20,last_size-20)==ERR_OK);
+    ip4_addr_t src,dst;memcpy(&src.addr,last_packet+12,4);memcpy(&dst.addr,last_packet+16,4);
+    assert(inet_chksum_pseudo(p,17,p->tot_len,&src,&dst)==0);pbuf_free(p);
 }
 static struct pbuf *piece(uint8_t proto,uint16_t id,uint16_t offset,uint16_t length,uint8_t fill) {
     struct pbuf *p=packet(proto,0xc0000263,offset,length);uint8_t *h=p->payload;
@@ -356,7 +371,8 @@ int main(int argc,char **argv) {
         puts("PASS: real SDK NAPT allocation rollback, timer without heap, coexistence, stop and restart");
         return 0;
     }
-    ethernet_case=!strcmp(argv[1],"ethernet-ap-stopped");
+    bool large_udp=!strcmp(argv[1],"large-udp");
+    ethernet_case=large_udp||!strcmp(argv[1],"ethernet-ap-stopped");
     bool ap_stopped=ethernet_case||!strcmp(argv[1],"ap-stopped");
     if(ethernet_case) {
         sta.name[0]='e';sta.name[1]='n';sta.output=ethernet_output;
@@ -382,23 +398,27 @@ int main(int argc,char **argv) {
     } else if(ethernet_case) {
         assert(__wrap_ip4_input(packet(proto,0xc6336402,0,32),&sta)==ERR_OK);
         assert(!forwarded&&!local_packets);
-        struct pbuf *request=packet(proto,0xc0000263,0,32);
+        struct pbuf *request=packet(proto,0xc0000263,0,large_udp?1408:32);
+        if(large_udp){assert(proto==17);udp_checksum(request);}
         if(proto==6)((uint8_t *)request->payload)[33]=2; /* SYN */
         assert(__wrap_ip4_input(request,&sta)==ERR_OK);
         assert(forwarded==1&&!local_packets && !sta.napt);
+        if(large_udp)assert_udp_checksum();
         uint32_t address;
         memcpy(&address,last_packet+12,4);assert(address==netif_ip4_addr(&wg)->addr);
         assert(last_packet[22]==0 && last_packet[23]==22);
         uint8_t reply_port[2]={last_packet[20],last_packet[21]};
-        struct pbuf *reply=packet(proto,0x64400002,0,32);uint8_t *bytes=reply->payload;
+        struct pbuf *reply=packet(proto,0x64400002,0,large_udp?1408:32);uint8_t *bytes=reply->payload;
         memcpy(bytes+16,&address,4);
         bytes[20]=0;bytes[21]=22;
         memcpy(bytes+22,reply_port,2);
         if(proto==6)bytes[33]=0x12; /* SYN+ACK */
+        if(large_udp)udp_checksum(reply);
         bytes[10]=bytes[11]=0;
         uint16_t checksum=inet_chksum(bytes,20);memcpy(bytes+10,&checksum,2);
         assert(__wrap_ip4_input(reply,&wg)==ERR_OK);
         assert(replies==1&&!local_packets && !wg.napt);
+        if(large_udp)assert_udp_checksum();
         memcpy(&address,last_packet+12,4);assert(address==mapping.binding_ip_nbo);
         memcpy(&address,last_packet+16,4);assert(lwip_ntohl(address)==0xc0000263);
         assert(last_packet[20]==0x08 && last_packet[21]==0xae);
@@ -480,8 +500,8 @@ with tempfile.TemporaryDirectory(prefix='tailnet-sdk-') as directory:
     if os.environ.get('TAILNET_SANITIZE')=='1':flags+=['-fsanitize=address,undefined','-fno-omit-frame-pointer']
     implementation=[str(ROOT/'main/tailnet_reassembly.c'), str(generated/'ip4_napt.c'), str(generated/'timeouts.c')]
     subprocess.run([os.environ.get('CC','gcc'),*flags,str(path/'test.c'),*implementation,*(str(sdk/'src'/f) for f in files),'-o',str(binary)],check=True)
-    for scenario in ('accepted-subnet','napt-startup-faults','ap-stopped','ethernet-ap-stopped','plain','fragment','short','split','split-oom','complete','denied','oom','bad-checksum',
+    for scenario in ('large-udp','accepted-subnet','napt-startup-faults','ap-stopped','ethernet-ap-stopped','plain','fragment','short','split','split-oom','complete','denied','oom','bad-checksum',
                      'interface-isolation','protocol-isolation','native-isolation','overlap','expiry','capacity',
                      'expiry-queue-failure','expiry-wrap','chain-capacity','mutations'):
-        for proto in (6,17):
+        for proto in ((17,) if scenario=="large-udp" else (6,17)):
             subprocess.run([str(binary),scenario,str(proto)],check=True,timeout=15)

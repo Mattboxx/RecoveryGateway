@@ -17,13 +17,14 @@ SUPPORT=r'''
 #define PBUF_RAW 0
 #define PBUF_RAM 0
 static unsigned allocated,freed,pool_fail,pbuf_fail;
+static void (*allocation_hook)(void);
 static struct pbuf *pbuf_alloc(int layer,uint16_t size,int type){
     (void)layer;(void)type;if(pbuf_fail)return NULL;
     struct pbuf *p=calloc(1,sizeof *p);assert(p);p->payload=calloc(1,size);assert(p->payload);
     p->len=p->tot_len=size;allocated++;return p;
 }
 static void pbuf_free(struct pbuf *p){if(p){free(p->payload);free(p);freed++;}}
-void *reassembly_test_alloc(size_t n){return pool_fail?NULL:malloc(n);}
+void *reassembly_test_alloc(size_t n){if(allocation_hook){void(*hook)(void)=allocation_hook;allocation_hook=NULL;hook();}return pool_fail?NULL:malloc(n);}
 #define ML_REASSEMBLY_HOST_TEST 1
 #include "ml_reassembly.c"
 static struct pbuf *fragment(unsigned family,unsigned proto,unsigned port,unsigned offset,unsigned n,bool more,unsigned id){
@@ -62,6 +63,43 @@ static struct pbuf *prepend6(struct pbuf *p,unsigned kind){
 static bool reply(unsigned family,unsigned proto){
     return rx(family,proto,family==4?"100.64.0.1":"fd7a:115c:a1e0::1",family==4?"100.64.0.10":"fd7a:115c:a1e0::10",22,40000,0x12,key_a);
 }
+static void inject_rx_first(void) {
+    assert(!feed(4,6,80,0,16,true,170,key_a));
+}
+static void inject_tx_first(void) {
+    struct pbuf *p=tx_fragment(4,17,0,true,171);
+    ml_fragment_tx_result(p,key_a,true);pbuf_free(p);
+}
+static void interleaved_directions(void) {
+    /* The RX worker can run while TCPIP observes a successful TX fragment.
+     * Allocation hooks deterministically interleave those real code paths;
+     * this is not a real scheduler or crypto test. Independent pools must
+     * not discard the opposite direction merely because its lock is busy. */
+    standard();ml_reassembly_clear();
+    for(unsigned i=0;i<2;i++){free(rpools[i]);rpools[i]=NULL;}
+    allocation_hook=inject_rx_first;
+    struct pbuf *p=tx_fragment(4,17,0,true,172);
+    ml_fragment_tx_result(p,key_a,true);pbuf_free(p);
+    assert(feed(4,6,80,16,16,false,170,key_a));
+    standard();ml_reassembly_clear();
+    for(unsigned i=0;i<2;i++){free(rpools[i]);rpools[i]=NULL;}
+    allocation_hook=inject_tx_first;
+    assert(!feed(4,6,80,0,16,true,173,key_a));
+    p=tx_fragment(4,17,16,false,171);
+    ml_fragment_tx_result(p,key_a,true);pbuf_free(p);
+    assert(reply(4,17));
+    assert(feed(4,6,80,16,16,false,173,key_a));
+    ml_reassembly_clear();
+    /* Same-direction contention remains fail-closed. */
+    standard();rbusy[1]=1;
+    p=tx_fragment(4,17,0,true,174);ml_fragment_tx_result(p,key_a,true);pbuf_free(p);
+    rbusy[1]=0;p=tx_fragment(4,17,16,false,174);ml_fragment_tx_result(p,key_a,true);pbuf_free(p);
+    assert(!reply(4,17));
+    /* Clearing TX while RX is busy cannot modify the protected RX pool. */
+    assert(rpools[0]&&rpools[1]);rpools[0][0].used=true;rpools[1][0].used=true;
+    rbusy[0]=1;ml_reassembly_clear();assert(rpools[0][0].used&&!rpools[1][0].used&&rbusy[0]);
+    rbusy[0]=0;ml_reassembly_clear();assert(!rpools[0][0].used);
+}
 static void tx_cases(void){
     for(unsigned family=4;family<=6;family+=2)for(unsigned proto=6;proto<=17;proto+=11){
         standard();ml_reassembly_clear();
@@ -88,6 +126,7 @@ static void tx_cases(void){
     assert(!ml_reassemble_rx(first,key_a));
 }
 int main(void){
+    interleaved_directions();
     standard();pool_fail=1;assert(!feed(4,6,80,0,16,true,1,key_a));pool_fail=0;
     for(unsigned family=4;family<=6;family+=2)for(unsigned proto=6;proto<=17;proto+=11){
         assert(apply(ALL));ml_reassembly_clear();
@@ -138,7 +177,7 @@ int main(void){
     assert(!feed(4,6,80,4080,16,false,14,key_a)); /* Output size cap. */
     struct pbuf *bad=fragment(4,6,80,0,16,true,15);((uint8_t*)bad->payload)[10]^=1;
     assert(!ml_reassemble_rx(bad,key_a));assert(!feed(4,6,80,16,16,false,15,key_a));
-    ml_reassembly_clear();rbusy=1;assert(!feed(6,6,80,0,16,true,16,key_a));rbusy=0;
+    ml_reassembly_clear();rbusy[0]=1;assert(!feed(6,6,80,0,16,true,16,key_a));rbusy[0]=0;
     assert(!feed(6,6,80,16,16,false,16,key_a));
     ml_reassembly_clear();clock_ms=UINT32_MAX-100;
     assert(!feed(4,6,80,0,16,true,17,key_a));clock_ms=100;
