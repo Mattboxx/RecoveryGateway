@@ -16,7 +16,8 @@ def constant(name):
 SUPPORT=r'''
 #define PBUF_RAW 0
 #define PBUF_RAM 0
-static unsigned allocated,freed,pool_fail,pbuf_fail;
+static _Atomic unsigned allocated,freed;
+static unsigned pool_fail,pbuf_fail;
 static void (*allocation_hook)(void);
 static struct pbuf *pbuf_alloc(int layer,uint16_t size,int type){
     (void)layer;(void)type;if(pbuf_fail)return NULL;
@@ -100,6 +101,36 @@ static void interleaved_directions(void) {
     rbusy[0]=1;ml_reassembly_clear();assert(rpools[0][0].used&&!rpools[1][0].used&&rbusy[0]);
     rbusy[0]=0;ml_reassembly_clear();assert(!rpools[0][0].used);
 }
+static _Atomic bool fragment_threads_go;
+static void *fragment_rx_worker(void *arg) {
+    (void)arg;while(!atomic_load(&fragment_threads_go)){}
+    for(unsigned i=0;i<1000;i++) {
+        assert(!feed(4,6,80,0,16,true,1000+i,key_a));
+        assert(feed(4,6,80,16,16,false,1000+i,key_a));
+    }
+    return NULL;
+}
+static void *fragment_tx_worker(void *arg) {
+    (void)arg;while(!atomic_load(&fragment_threads_go)){}
+    for(unsigned i=0;i<1000;i++) {
+        struct pbuf *p=tx_fragment(4,17,0,true,3000+i);
+        ml_fragment_tx_result(p,key_a,true);pbuf_free(p);
+        p=tx_fragment(4,17,16,false,3000+i);
+        ml_fragment_tx_result(p,key_a,true);pbuf_free(p);
+        assert(reply(4,17));
+    }
+    return NULL;
+}
+static void threaded_directions(void) {
+    standard();ml_reassembly_clear();allocation_hook=NULL;
+    pthread_t rx_worker,tx_worker;atomic_store(&fragment_threads_go,false);
+    assert(!pthread_create(&rx_worker,NULL,fragment_rx_worker,NULL));
+    assert(!pthread_create(&tx_worker,NULL,fragment_tx_worker,NULL));
+    atomic_store(&fragment_threads_go,true);
+    assert(!pthread_join(rx_worker,NULL));assert(!pthread_join(tx_worker,NULL));
+    ml_reassembly_clear();assert(allocated==freed);
+    puts("PASS: 1000 RX and 1000 TX datagrams on concurrent host workers, no cross-direction loss");
+}
 static void tx_cases(void){
     for(unsigned family=4;family<=6;family+=2)for(unsigned proto=6;proto<=17;proto+=11){
         standard();ml_reassembly_clear();
@@ -127,6 +158,7 @@ static void tx_cases(void){
 }
 int main(void){
     interleaved_directions();
+    threaded_directions();
     standard();pool_fail=1;assert(!feed(4,6,80,0,16,true,1,key_a));pool_fail=0;
     for(unsigned family=4;family<=6;family+=2)for(unsigned proto=6;proto<=17;proto+=11){
         assert(apply(ALL));ml_reassembly_clear();
@@ -233,7 +265,9 @@ with tempfile.TemporaryDirectory(prefix='policy-reassembly-') as directory:
     else:
         flags+=subprocess.check_output(['pkg-config','--cflags','libcjson'],text=True).split()
         libs+=subprocess.check_output(['pkg-config','--libs','libcjson'],text=True).split()
-    if os.environ.get('POLICY_SANITIZE')=='1':
+    if os.environ.get('POLICY_TSAN')=='1':
+        flags+=['-fsanitize=thread','-fno-omit-frame-pointer','-no-pie']
+    elif os.environ.get('POLICY_SANITIZE')=='1':
         flags+=['-fsanitize=address,undefined','-fno-omit-frame-pointer']
         if os.environ.get('POLICY_NO_PIE')=='1' and os.name!='nt':flags+=['-fno-pie','-no-pie']
     binary=path/('test.exe' if os.name=='nt' else 'test')

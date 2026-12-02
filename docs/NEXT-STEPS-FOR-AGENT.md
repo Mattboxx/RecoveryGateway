@@ -1,5 +1,23 @@
 # Maintainer continuation
 
+## Active — fragmented UDP candidate (2026-12-02)
+
+Continue in `recoverygateway-multicast`, branch `feat/nat-multicast-relay` (draft PR #59).
+The owner requested remaining tests and a new version after they pass. Only one ESP
+is available; two-gateway qualification is blocked by hardware. Candidate `3.1.4-dev.3`
+adds independent nonblocking RX/TX fragment locks in MicroLink `c8ba6e2`, preserving
+same-direction exclusion, current policy epochs and final receive authorization.
+The old shared-lock code fails the deterministic cross-direction regression; the
+fix passes it, 1000 concurrent host datagrams per direction and ASan/UBSan.
+ThreadSanitizer is unavailable in the local container (runtime memory-map failure),
+not passed. Actual SDK large-UDP NAPT/checksum tests pass; the real UDP timeout is
+not yet shown fixed by this candidate. All detailed capture/replay evidence stays
+private. The physical board still runs dev.2 with stable 3.1.3 preserved. USB A is
+currently absent; reconnect was requested. Do not overwrite the stable slot via OTA.
+Finish the clean candidate build/provenance, then qualify the exact new image on
+hardware before publishing a version. No stable release is authorized by incomplete
+hardware evidence. Exact continuation and artifacts: `build/nat-multicast/RESUME.md`.
+
 ## Active — NAT and bounded multicast (2026-12-02)
 
 Use isolated worktree `recoverygateway-multicast`, branch `feat/nat-multicast-relay`, draft PR #59. Main is unchanged. Firmware source `ab4c55e62637`, candidate `3.1.4-dev.2`; later `4d53c55` fixes only a host fixture. MicroLink remains `a52f2af1c243` unchanged. The new relay is OFF after qualification and the previous stable slot is preserved.

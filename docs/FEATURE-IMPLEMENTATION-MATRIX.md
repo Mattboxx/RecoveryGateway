@@ -1,5 +1,10 @@
 # Feature implementation and validation matrix
 
+Fragment-collector follow-up (2026-12-02): opposite-direction contention fixed in
+MicroLink; deterministic and concurrent host regressions plus ASan/UBSan passed.
+Actual hardware confirmation of the large-UDP return fix remains pending. Only
+one physical gateway is available; two-gateway qualification remains blocked.
+
 ## NAT / multicast follow-up (2026-12-02)
 
 Accepted-subnet TCP tuple preservation: implemented; actual pinned SDK NAPT plus route-hook positive/negative tests passed. End-to-end two-gateway subnet qualification remains pending.
