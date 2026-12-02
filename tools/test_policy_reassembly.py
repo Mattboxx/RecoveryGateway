@@ -15,6 +15,7 @@ def constant(name):
                 and any(isinstance(t,ast.Name) and t.id==name for t in n.targets))
 SUPPORT=r'''
 #define PBUF_RAW 0
+#define PBUF_LINK 1
 #define PBUF_RAM 0
 static _Atomic unsigned allocated,freed;
 static unsigned pool_fail,pbuf_fail;
@@ -222,6 +223,7 @@ WG_TEST=r'''
 #undef ml_policy_rx
 #undef ml_reassemble_rx
 #define PBUF_RAW 0
+#define PBUF_LINK 1
 #define ML_REASSEMBLY_HOST_TEST 1
 void *reassembly_test_alloc(size_t n){return malloc(n);}
 #include "ml_reassembly.c"
