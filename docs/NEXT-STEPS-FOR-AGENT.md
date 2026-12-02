@@ -1,8 +1,12 @@
 # Maintainer continuation
 
-## Active — NAT and optional multicast relay (2026-12-02)
+## Active — NAT and bounded multicast (2026-12-02)
 
-Isolated worktree `recoverygateway-multicast`, branch `feat/nat-multicast-relay`, based on public Main `3e0bffceca5d`. Accepted-subnet TCP NAPT correction is committed as `3ab2c5e`; actual SDK and route-hook tests passed. Optional multicast relay adapted from And137 `ccf2e3a257da`, disabled by default, includes interface binding, mandatory packet metadata, explicit groups/peers, rate/resource limits and task retry. Current source candidate is `3.1.4-dev.1`. Integration build passed; full offline validation and physical qualification are in progress. Resume from ignored `build/nat-multicast/RESUME.md`; never substitute the dirty legacy Documents checkout. No release yet. Two-gateway NAT and multicast qualification remains distinct from host/one-gateway tests.
+Use isolated worktree `recoverygateway-multicast`, branch `feat/nat-multicast-relay`, draft PR #59. Main is unchanged. Firmware source `ab4c55e62637`, candidate `3.1.4-dev.2`; later `4d53c55` fixes only a host fixture. MicroLink remains `a52f2af1c243` unchanged. The new relay is OFF after qualification and the previous stable slot is preserved.
+
+Implemented: accepted-subnet TCP NAPT correction, optional bounded relay, Network configuration, retry/resource admission and native-IP packet-info metadata. Actual SDK/core/lifecycle/UI and Linux sanitizer checks passed. Physical qualification used one ESP plus a real Tailnet PC peer, including bidirectional multicast, negative admission, flood drops, concurrent TCP transfer, persistence/reboot and repeated start/stop. This does not substitute for two-gateway or W5500 validation.
+
+Next: check the latest CI for PR #59; retain the exact tested image and its private manifest. Investigate the independently reproduced large-UDP Service Gateway return failure before a stable promotion. It also reproduces on the previous stable firmware; it is not the multicast payload limit. Keep the PR draft until remaining qualification is resolved. Exact evidence, hashes, device state, recovery and continuation commands: ignored `build/nat-multicast/RESUME.md`. Do not rebuild from the legacy dirty Documents checkout. No release or Main merge has been performed.
 
 ## Active — 3.0.26-beta.2 tailnet reach (2026-11-18)
 

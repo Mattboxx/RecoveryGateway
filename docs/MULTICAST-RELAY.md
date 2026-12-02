@@ -71,3 +71,42 @@ The original relay is by And137, adapted with the source notices retained.
 See NOTICE.md. Host parser/packet tests, SDK socket-path tests and real-device
 results are recorded separately. A simulated socket or one physical gateway
 with a PC peer does not constitute a two-ESP32 test.
+
+## Current qualification scope
+
+This feature is on the development branch in draft PR #59, not in the published
+stable firmware. One ESP plus a real Tailnet PC peer passed bidirectional relay,
+negative admission and concurrent routing exercises. Two physical gateways and
+W5500 remain separate qualification steps. This does not validate unrelated
+Service Gateway datagram-size or fragmented-return behavior.
+
+The native-IP input wrapper records an absent pbuf ingress index from its actual
+input interface. This makes SDK IP_PKTINFO usable for decrypted WireGuard input;
+it preserves existing physical/bridge metadata and does not grant authorization.
+The UDP socket's interface binding and normal Tailnet authorization remain required.
+
+To repeat the one-gateway/PC qualification, use the opt-in
+`tools/test_mesh_relay_device.py` with explicit `--host`, `--lan`, `--peer`,
+`--interface`, `--expected-version`, `--output` and `--allow-temporary-relay`.
+It requires an initially disabled relay, uses unused UDP ports 4430/46001 and
+multicast group 239.255.42.99, restores the configuration, and keeps address-bearing
+results under ignored `build/private-device/`. The peer address must belong to
+this PC and its firewall must allow the test traffic. It does not change Tailnet
+policy or establish two-gateway or independent-identity policy equivalence.
+
+## Separate TCP subnet-routing correction
+
+The accepted-subnet TCP NAPT correction preserves the original client tuple
+when traffic leaves through WireGuard toward an explicitly accepted peer route.
+It extends the existing Tailnet-peer TCP behavior; it is not an implicit NAT
+solution for a one-way route. The remote gateway/hosts still need a working
+return route to the original client subnet. Advertise and approve that subnet
+and accept it on the remote gateway; the remote LAN also needs the appropriate
+routing or remote subnet-router SNAT. Tailnet and local policies must authorize
+the original addresses and service. Missing return routing can still break TCP.
+
+Explicit LAN-to-Tailnet Service Gateway port mappings retain their own NAPT.
+UDP NAT and exit-node/default-route behavior are unchanged. The multicast relay
+is independent of this correction and does not require advertising the local
+LAN subnet merely to exchange relay frames between gateway Tailnet addresses.
+The two-gateway TCP exchange still needs its separate end-to-end qualification.
