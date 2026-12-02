@@ -1,5 +1,9 @@
 # Feature implementation and validation matrix
 
+## NAT / multicast follow-up (2026-12-02)
+
+Accepted-subnet TCP tuple preservation: implemented, real SDK NAPT plus route-hook host tests passed; end-to-end remote-subnet hardware pending. Optional UDP multicast relay: implemented with bounded sockets/packets, netif binding, exact groups, peer allowlist and persistent configuration. Host parser/frame/quota and SDK UDP ingress-binding tests passed. UI and runtime validation in progress. These tests are not two physical gateways. The feature starts OFF and is not part of a published stable image.
+
 Recovery UI follow-up (F30 and automation): ntfy and Telegram expose command
 modes and MQTT has its own recovery permission. Legacy permissions are preserved
 until channel-specific settings are saved. Build, host and browser checks passed.

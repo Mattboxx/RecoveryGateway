@@ -54,6 +54,7 @@
 #include "acl.h"
 #include "netif_hooks.h"
 #include "sdlog.h"
+#include "mesh_relay.h"
 #include "remote_console.h"
 #include "nvs_params.h"
 #include "wifi_power_save.h"
@@ -1322,6 +1323,7 @@ void app_main(void)
      * IPv6 prefix in Hostinfo.RoutableIPs only when the feature is enabled. */
     fourvia6_init();
     tailscale_init();
+    mesh_relay_init();
 
     /* MTU / MSS clamp / PMTU manager. Owns the wg netif MTU plus the AP
      * hook clamp values. Loads NVS now; the 30 s poll timer takes over

@@ -8,6 +8,18 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- Optional bounded multicast relay between gateway LAN/AP networks through
+  the Tailnet, adapted from And137 with interface and destination validation.
+  Disabled by default; configure it under Network → Multicast relay.
+
+### Fixed
+
+- Preserve TCP source tuples toward explicitly accepted peer subnet routes,
+  while retaining Service Gateway mappings and UDP/exit-node NAT behavior.
+
+
+### Added
+
 - Web UI in Portuguese (Brazil), `main/i18n/pt.json`. Selected automatically
   for `pt-*` browsers and available in the language pickers. Product names and
   established technical terms (gateway, firewall, uplink, exit node, subnet

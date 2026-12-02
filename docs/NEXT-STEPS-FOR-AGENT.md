@@ -1,5 +1,9 @@
 # Maintainer continuation
 
+## Active — NAT and optional multicast relay (2026-12-02)
+
+Isolated worktree `recoverygateway-multicast`, branch `feat/nat-multicast-relay`, based on public Main `3e0bffceca5d`. Accepted-subnet TCP NAPT correction is committed as `3ab2c5e`; actual SDK and route-hook tests passed. Optional multicast relay adapted from And137 `ccf2e3a257da`, disabled by default, includes interface binding, mandatory packet metadata, explicit groups/peers, rate/resource limits and task retry. Current source candidate is `3.1.4-dev.1`. Integration build passed; full offline validation and physical qualification are in progress. Resume from ignored `build/nat-multicast/RESUME.md`; never substitute the dirty legacy Documents checkout. No release yet. Two-gateway NAT and multicast qualification remains distinct from host/one-gateway tests.
+
 ## Active — 3.0.26-beta.2 tailnet reach (2026-11-18)
 
 - Published 2026-11-18 as the pre-release `v3.0.26-beta.2` (source `e80270f`, MicroLink `719139e`; branches `feat/3026-20261118` pushed to both forks; 3.0.25 stays Latest). It includes the fix for "reason=peer-id": node IDs above 2^53 (`ml_json_id.c`).

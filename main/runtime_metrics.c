@@ -5,6 +5,7 @@
 #include "runtime_metrics.h"
 #include "control_validation.h"
 #include "homelab_ops.h"
+#include "mesh_relay.h"
 #include "notify_channels.h"
 #include "ota_flash.h"
 #include "power_history.h"
@@ -59,6 +60,7 @@ static void sample_task(void *arg)
         last = now;
         service_watch_retry_worker();
         homelab_ops_retry_worker();
+        mesh_relay_retry_worker();
         notify_channels_retry_setup();
         portmap_retry_pending();
         ota_flash_retry_binding();

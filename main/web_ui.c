@@ -50,6 +50,7 @@
 #include "lwip_route_hook.h"
 #include "acl.h"
 #include "sdlog.h"
+#include "mesh_relay.h"
 #include "net_diag.h"
 #include "wifi_networks.h"
 #include "wol.h"
@@ -6747,6 +6748,7 @@ esp_err_t web_ui_init(void)
         ESP_LOGE(TAG, "First-boot setup API registration failed");
         if (first_boot_active()) admin_ready = false;
     }
+    if(mesh_relay_register_http(server)!=ESP_OK)ESP_LOGE(TAG,"Multicast relay API registration failed");
     if(homelab_ops_register_http(server)!=ESP_OK)ESP_LOGE(TAG,"Operational API registration failed");
     reg_uri(server, &uri_favicon);
     admin_ready &= reg_uri(server, &uri_status) == ESP_OK;

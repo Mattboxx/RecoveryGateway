@@ -67,6 +67,7 @@ if(CONFIG_TSR_DDNS)
 endif()
 idf_component_register(SRCS "main.c" ${_tsr_optional}
                             "ap_policy.c"
+                            "mesh_relay.c"
                             "log_capture.c"
                             "nvs_params.c"
                             "tailscale_manager.c"

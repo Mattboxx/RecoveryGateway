@@ -167,3 +167,16 @@ Names and marks belong to their respective owners and describe compatibility.
 This project is an independent, community-built client and is **not**
 affiliated with, endorsed by, or sponsored by Tailscale Inc. or the
 Headscale project or Espressif. No trademark rights are granted by this notice.
+
+## And137 multicast relay and accepted-subnet TCP routing
+
+The initial multicast relay implementation (main/mesh_relay.c and .h, and its
+core test) and the TCP accepted-subnet NAPT exception are adapted from
+[And137/RecoveryGateway](https://github.com/And137/RecoveryGateway), revision
+ccf2e3a257daa360e50e72205945e51fc7ba64c7.
+Copyright (C) 2026 And137. The source notices reference GPL-3.0-only and the
+repository's LICENSE-EXCEPTION.md. Those notices are retained.
+
+Mattboxx Edition adds interface/destination validation, receive/traffic/resource
+limits, lifecycle retry and UI integration. P4 hardware changes and the fork's
+update repository identity are not included.
