@@ -2,8 +2,10 @@
 
 Fragment-collector follow-up (2026-12-02): opposite-direction contention fixed in
 MicroLink; deterministic and concurrent host regressions plus ASan/UBSan passed.
-Actual hardware confirmation of the large-UDP return fix remains pending. Only
-one physical gateway is available; two-gateway qualification remains blocked.
+The lock fix alone did not resolve the hardware UDP timeout. A separate missing
+link-headroom defect is reproduced by actual SDK Ethernet output and corrected
+with PBUF_LINK; hardware confirmation is pending. Two gateways are now connected
+and backed up; B still needs its own Tailnet authorization.
 
 ## NAT / multicast follow-up (2026-12-02)
 

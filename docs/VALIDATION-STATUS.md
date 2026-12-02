@@ -1,5 +1,16 @@
 # Validation records
 
+## Fragmented UDP follow-up (2026-12-02)
+
+Dev.3 consolidated offline/browser campaign: 177/177 PASS. Actual board A install
+preserved eight settings groups and the stable recovery slot; large-UDP responses
+still failed. The new SDK Ethernet headroom regression reproduced ERR_BUF with
+PBUF_RAW and passes for IPv4/IPv6, in-order/reversed fragments with PBUF_LINK.
+Actual reassembly/policy concurrency and WG receive tests remain PASS (mock
+crypto/interfaces); physical dev.4 qualification is pending. B is connected and
+privately backed up; Tailnet is currently disabled. No two-gateway pass is claimed.
+
+
 ## 3.1.4 development qualification (2026-12-02)
 
 Candidate firmware source `ab4c55e62637` / MicroLink `a52f2af1c243`; exact build/image/ELF identities and complete results are retained privately. Build and RAM placement passed. The consolidated host/browser campaign was reconciled with targeted reruns for SDK environment prerequisites, the newly supported Portuguese locale fixture and native-IP metadata fixture. Actual SDK NAT, UDP interface isolation and relay lifecycle checks also passed under Linux ASan/UBSan.

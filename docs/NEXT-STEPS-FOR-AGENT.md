@@ -1,22 +1,25 @@
 # Maintainer continuation
 
-## Active — fragmented UDP candidate (2026-12-02)
+## Active: two-board qualification and UDP headroom (2026-12-02)
 
-Continue in `recoverygateway-multicast`, branch `feat/nat-multicast-relay` (draft PR #59).
-The owner requested remaining tests and a new version after they pass. Only one ESP
-is available; two-gateway qualification is blocked by hardware. Candidate `3.1.4-dev.3`
-adds independent nonblocking RX/TX fragment locks in MicroLink `c8ba6e2`, preserving
-same-direction exclusion, current policy epochs and final receive authorization.
-The old shared-lock code fails the deterministic cross-direction regression; the
-fix passes it, 1000 concurrent host datagrams per direction and ASan/UBSan.
-ThreadSanitizer is unavailable in the local container (runtime memory-map failure),
-not passed. Actual SDK large-UDP NAPT/checksum tests pass; the real UDP timeout is
-not yet shown fixed by this candidate. All detailed capture/replay evidence stays
-private. The physical board still runs dev.2 with stable 3.1.3 preserved. USB A is
-currently absent; reconnect was requested. Do not overwrite the stable slot via OTA.
-Finish the clean candidate build/provenance, then qualify the exact new image on
-hardware before publishing a version. No stable release is authorized by incomplete
-hardware evidence. Exact continuation and artifacts: `build/nat-multicast/RESUME.md`.
+Continue in `recoverygateway-multicast`, branch `feat/nat-multicast-relay`, draft
+PR #59. Both physical gateways are available and privately backed up. Board A
+runs exact dev.3 in its candidate slot; stable 3.1.3 remains protected. Board B is
+authenticated, runs 3.0.30 and has no Tailnet configured; owner setup was requested.
+Never clone A's node identity. Preserve B's existing settings and recovery image.
+
+The independent RX/TX lock fix passed host concurrency/sanitizers but did NOT fix
+the physical large-UDP timeout. A second defect is reproduced with the actual
+SDK Ethernet output: MicroLink rebuilt packets with PBUF_RAW, leaving no link-header
+headroom. The new actual-SDK regression fails before and passes after PBUF_LINK;
+IPv4/IPv6 and both fragment arrival orders are covered, with synthetic policy only.
+Dev.4 includes this bounded allocation change; build and physical confirmation are
+next. No filters/MTU/security expectations were weakened. Complete evidence,
+backups and exact commands stay in ignored `build/nat-multicast/RESUME.md`.
+
+After proving large UDP on A, install the same image on B in its inactive slot,
+then complete real two-gateway relay and accepted-subnet TCP/return-route tests.
+Keep hardware gates distinct from offline tests; no release until resolved.
 
 ## Active — NAT and bounded multicast (2026-12-02)
 
