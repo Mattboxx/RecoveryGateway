@@ -3229,9 +3229,8 @@
               <div class="form-group"><label class="form-label" for="mrelay-iface">Local interface</label><select class="input" id="mrelay-iface" disabled><option value="uplink">Uplink LAN (Wi-Fi or Ethernet)</option><option value="ap">Gateway Wi-Fi (AP)</option></select></div>
               <div class="form-group"><label class="form-label" for="mrelay-port">Tunnel UDP port</label><input class="input" id="mrelay-port" type="number" min="1" max="65535" value="4430" disabled></div>
               <div class="form-group"><label class="form-label" for="mrelay-peers">Peer gateways</label><input class="input mono" id="mrelay-peers" maxlength="96" placeholder="100.64.0.2, 100.64.0.3" disabled><span class="form-hint">Up to four IPv4 addresses, separated by commas. Tailnet policy must allow UDP on the tunnel port between these gateways.</span></div>
-              <div class="form-group"><label class="form-label" for="mrelay-groups">Multicast groups</label><input class="input mono" id="mrelay-groups" maxlength="96" placeholder="239.0.0.69:4403" disabled><span class="form-hint">Up to four group:port entries. Link-local groups are blocked except Meshtastic 224.0.0.69.</span></div>
+              <div class="form-group"><label class="form-label" for="mrelay-groups">Multicast groups</label><input class="input mono" id="mrelay-groups" maxlength="96" placeholder="239.255.42.1:5000" disabled><span class="form-hint">Up to four exact group:port entries. Link-local multicast is blocked.</span></div>
             </div>
-            <label class="feature-switch"><input type="checkbox" id="mrelay-bridge" disabled><span class="feature-switch-track" aria-hidden="true"></span><span>Also bridge configured groups sharing a port on the local network</span></label>
             <p class="form-hint mt-4">Limited to 20 datagrams per second in each direction and 1400-byte payloads. Identical payloads on a port are suppressed for five seconds to prevent loops. Remote devices see this gateway as the sender.</p>
             <p class="form-hint" id="mrelay-status" role="status">Settings have not loaded yet.</p>
             <div class="stat-list">
@@ -12017,7 +12016,7 @@
       var dirty = false, saving = false, loaded = false, revision = 0, serial = 0, timer;
       function el(id) { return document.getElementById('mrelay-' + id); }
       function controls(enabled) {
-        ['enabled', 'iface', 'port', 'peers', 'groups', 'bridge'].forEach(function (id) { el(id).disabled = !enabled; });
+        ['enabled', 'iface', 'port', 'peers', 'groups'].forEach(function (id) { el(id).disabled = !enabled; });
       }
       function load() {
         clearTimeout(timer);
@@ -12030,7 +12029,7 @@
           if (typeof d.enabled !== 'boolean' || !['uplink', 'ap'].includes(d.interface) ||
               !Number.isInteger(d.tunnel_port) || d.tunnel_port < 1 || d.tunnel_port > 65535 ||
               typeof d.peers !== 'string' || typeof d.groups !== 'string' ||
-              typeof d.bridge_groups !== 'boolean' || typeof d.status !== 'string')
+              typeof d.status !== 'string')
             throw new Error('Invalid relay settings');
           loaded = true;
           if (!dirty && !saving) {
@@ -12039,7 +12038,6 @@
             el('port').value = d.tunnel_port;
             el('peers').value = d.peers;
             el('groups').value = d.groups;
-            el('bridge').checked = d.bridge_groups;
           }
           controls(!saving);
           setFeatureCardState('mrelay-card', dirty ? el('enabled').checked : d.enabled);
@@ -12058,7 +12056,7 @@
           if (request === serial) el('status').textContent = 'Unavailable: ' + error.message;
         });
       }
-      ['enabled', 'iface', 'port', 'peers', 'groups', 'bridge'].forEach(function (id) {
+      ['enabled', 'iface', 'port', 'peers', 'groups'].forEach(function (id) {
         el(id).addEventListener('change', change);
         if (el(id).tagName === 'INPUT' && el(id).type !== 'checkbox') el(id).addEventListener('input', change);
       });
@@ -12073,7 +12071,7 @@
         if (saving || !loaded) return;
         var body = {enabled: el('enabled').checked, interface: el('iface').value,
           tunnel_port: Number(el('port').value), peers: el('peers').value.trim(),
-          groups: el('groups').value.trim(), bridge_groups: el('bridge').checked};
+          groups: el('groups').value.trim()};
         var ownRevision = revision;
         saving = true;
         serial++;

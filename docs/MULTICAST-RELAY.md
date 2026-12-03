@@ -1,8 +1,8 @@
 # Multicast relay
 
 Network → Multicast relay carries selected UDP multicast groups between
-gateways using their Tailscale or Headscale IPv4 addresses. This can connect
-Meshtastic nodes on different LANs or gateway access points. It is optional
+gateways using their Tailscale or Headscale IPv4 addresses. This connects selected multicast applications
+on different LANs or gateway access points. It is optional
 and initially off.
 
 ## Configure
@@ -12,17 +12,17 @@ and initially off.
    gateway Wi-Fi AP. The radio/AP and DHCP settings remain independent.
 3. List the other gateways' Tailnet IPv4 addresses (up to four). Omit this gateway.
 4. Configure the same multicast group:port entries on every gateway (up to four).
-   For Meshtastic, examples are 224.0.0.69:4403 and 239.0.0.69:4403.
+   For a synthetic application, use 239.255.42.1:5000.
 5. Choose the same unused UDP tunnel port on all gateways (default 4430).
 6. In the Tailnet policy, permit this UDP port only between the chosen gateways.
 7. Save and enable the relay. The card reports Off, Waiting or Relaying and
    packet/drop counters. Sending a datagram is not proof of application delivery.
 
-When several configured groups share a port, they form a family. A received
-remote datagram is copied to those groups on the chosen local interface.
-The optional local bridge also copies locally received datagrams between the
-configured groups of the same port. Use this deliberately: it joins those
-multicast application domains.
+Only the exact configured destination group and port are emitted remotely.
+Groups sharing a UDP port share a receive socket, without translating or copying
+traffic between groups. All participating gateways must use wire protocol v2;
+older frames are rejected. Previous relay records are loaded **off**, preserving
+valid supported entries, and require review and Save before re-enabling.
 
 ## Boundaries and limits
 
@@ -33,12 +33,16 @@ multicast application domains.
   remain applicable. The configured peer address list adds a local restriction.
 - Local input must be multicast for a configured group/port, from the selected
   interface and its local subnet. Local unicast to that port is discarded.
-- Link-local multicast 224.0.0.0/24 is rejected except Meshtastic 224.0.0.69.
-  This is not a general mDNS, SSDP, broadcast or Ethernet bridge.
+- All link-local multicast 224.0.0.0/24 is rejected, including mDNS.
+  SSDP and WS-Discovery multicast addresses can pass the group validator,
+  but that does not make their complete discovery protocols supported:
+  unicast replies, embedded addresses/URLs, scopes and TTL assumptions need
+  application-specific testing. No mDNS, SSDP or WS-Discovery compatibility
+  claim is made. This is not a broadcast or Ethernet bridge.
 - Payloads are limited to 1400 bytes and 20 admitted datagrams per second in
   each direction, shared by the groups. Fixed one-second windows bound traffic.
   Excess traffic is dropped and counted. UDP delivery is best effort.
-- Identical port/payload content within five seconds is suppressed to stop
+- Identical group/port/payload content within five seconds is suppressed to stop
   loops, including identical legitimate repeats. Receivers see the gateway's
   IP address as the sender. Applications requiring original-source identities
   or every repeated payload need a different design.
@@ -47,8 +51,10 @@ multicast application domains.
   the five-second window including fixed-window bursts. Receive buffers are limited to 4096 bytes each. Four sockets are reserved
   when opening, and the relay pauses below a 32 KiB internal-heap reserve or
   the enabled Resource Guard's limits. These are admission limits, not a delivery guarantee.
-- While off, no relay worker or socket runs. Small status/config state and
-  approximately 5 KiB of packet/deduplication buffers reside in the image/PSRAM.
+- After an OFF request, the worker closes sockets and frees its workspace
+  within its bounded receive wait (normally at most two seconds). While
+  stopped, only small status/config state remains; no packet workspace is allocated. When enabled, approximately
+  5 KiB is allocated once in PSRAM, freed on stop; no per-packet allocation.
   Packet metadata and socket receive-buffer support add small SDK-wide state.
 - Link/address changes close the old sockets. Task creation failures retry via
   the existing sampler after 30 seconds. Saved enabled state remains visible.
@@ -59,10 +65,9 @@ multicast application domains.
 Authenticated GET /api/mesh-relay returns settings, runtime state and counters.
 POST accepts a complete configuration:
 enabled (boolean), interface ("uplink" or "ap"), peers (comma-separated IPv4),
-groups (comma-separated multicast IPv4:port), tunnel_port (1..65535), and
-bridge_groups (boolean). Invalid input leaves the saved configuration intact.
-Changes are persisted before RAM publication. Protocol v1 frames retain
-interoperability with the original And137 relay.
+groups (comma-separated multicast IPv4:port), and tunnel_port (1..65535). Invalid input leaves the saved configuration intact.
+Changes are persisted before RAM publication. Version-2 frames preserve exact destinations and deliberately reject older
+translation semantics. The endpoint name is retained for API continuity.
 
 ## Attribution and validation
 
@@ -70,14 +75,6 @@ The original relay is by And137, adapted with the source notices retained.
 See NOTICE.md. Host parser/packet tests, SDK socket-path tests and real-device
 results are recorded separately. A simulated socket or one physical gateway
 with a PC peer does not constitute a two-ESP32 test.
-
-## Current qualification scope
-
-This feature is on the development branch in draft PR #59, not in the published
-stable firmware. One ESP plus a real Tailnet PC peer passed bidirectional relay,
-negative admission and concurrent routing exercises. Two physical gateways and
-W5500 remain separate qualification steps. This does not validate unrelated
-Service Gateway datagram-size or fragmented-return behavior.
 
 The native-IP input wrapper records an absent pbuf ingress index from its actual
 input interface. This makes SDK IP_PKTINFO usable for decrypted WireGuard input;

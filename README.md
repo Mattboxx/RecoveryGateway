@@ -77,7 +77,7 @@ configuration, peers and measurements. Open an image for the full view.
 ## What's new in Firmware 3.1.4
 
 - **Optional multicast over the Tailnet.** Connect selected multicast UDP
-  groups between gateway LANs or access points, including Meshtastic networks.
+  groups between gateway LANs or access points.
   Configure **Network → Multicast relay**; it starts off and limits peers,
   groups and traffic. [Guide and limits](docs/MULTICAST-RELAY.md).
 - **Larger UDP replies reach LAN clients.** Fragmented tunnel packets retain

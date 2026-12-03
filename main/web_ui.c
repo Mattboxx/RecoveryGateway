@@ -3309,6 +3309,7 @@ static esp_err_t log_precrash_handler(httpd_req_t *req)
         if (buf) {
             size_t n = log_capture_read_precrash(buf, cap - 1);
             buf[n] = '\0';
+            log_capture_sanitize_utf8(buf, n);
             cJSON_AddStringToObject(root, "text", buf);
             free(buf);
         } else {
@@ -3444,6 +3445,18 @@ static esp_err_t log_raw_handler(httpd_req_t *req)
             char esc[8];
             int el = snprintf(esc, sizeof esc, "\\u%04x", c);
             LRH_EMIT(esc, el);
+        } else if (c >= 0x80) {
+            size_t width = log_capture_utf8_width(scratch + i, n_raw - i);
+            if (width) {
+                LRH_EMIT(scratch + i, width);
+                i += width - 1;
+            } else {
+                /* JSON represents a literal backslash plus xNN, preserving
+                 * the invalid byte for diagnosis without invalid UTF-8. */
+                char esc[8];
+                int el = snprintf(esc, sizeof esc, "\\\\x%02x", c);
+                LRH_EMIT(esc, el);
+            }
         } else {
             LRH_EMIT((const char *)&c, 1);
         }
@@ -4339,6 +4352,7 @@ static esp_err_t system_handler(httpd_req_t *req)
     if (log_buf) {
         size_t n = log_capture_read(log_buf, WEB_UI_LOG_SNAPSHOT_BYTES - 1);
         log_buf[n] = '\0';
+        log_capture_sanitize_utf8(log_buf, n);
         cJSON_AddStringToObject(root, "log_tail", log_buf);
         free(log_buf);
     }

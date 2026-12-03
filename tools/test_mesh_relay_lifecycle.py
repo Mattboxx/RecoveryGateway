@@ -9,7 +9,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 source = (ROOT / 'main/mesh_relay.c').read_text(encoding='utf-8')
-actual = 'static void apply(void)' + source.split('static void apply(void)', 1)[1].split('static esp_err_t get_relay', 1)[0]
+actual = 'static void apply(void)\n{' + source.split('static void apply(void)\n{', 1)[1].split('static esp_err_t get_relay', 1)[0]
 fixture = r'''
 #include <assert.h>
 #include <stdatomic.h>

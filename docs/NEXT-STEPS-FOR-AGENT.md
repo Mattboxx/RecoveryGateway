@@ -1,5 +1,12 @@
 # Maintainer continuation
 
+The active relay increment is generic UDP only: exact group/port preservation,
+no link-local forwarding or application-specific translation, lazy enabled-only
+PSRAM workspace, and versioned settings requiring review after migration.
+Log JSON uses strict UTF-8 handling without resizing the capture buffers.
+Exact continuation and measured validation are in ignored
+`build/nat-multicast/CURRENT.md` and `RESUME.md`.
+
 ## Current development: 3.1.4
 
 Work in the isolated `recoverygateway-multicast` worktree on

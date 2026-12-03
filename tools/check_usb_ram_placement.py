@@ -5,7 +5,8 @@ Reads the symbol table of the built ELF and checks where the linker put:
   driver): in flash, moved there by main/usb_flash.lf;
 - the plain state of usb_port.c, cell_uplink.c and eth_uplink.c: in PSRAM
   (EXT_RAM_BSS_ATTR), not in internal DRAM.
-The optional multicast relay packet/deduplication buffers also stay in PSRAM.
+The relay workspace is allocated lazily in PSRAM; its allocation and cleanup
+are checked by test_mesh_relay_runtime.py, not inferred from ELF placement.
 Atomics and spinlocks stay internal on purpose (no atomics in PSRAM on the
 ESP32-S3) and are not listed. Usage: check_usb_ram_placement.py <build dir>
 """
@@ -21,7 +22,6 @@ PSRAM = {
     'usb_port.c': ('s_dev', 's_choice', 's_switched', 's_mem', 's_glue', 'text.*'),   # text.*: the function-static message buffer
     'cell_uplink.c': ('s_saved', 's_running', 's_status'),
     'eth_uplink.c': ('s_saved', 's_running', 's_status'),
-    'mesh_relay.c': ('s_rx', 's_tx', 's_seen'),
 }
 
 
@@ -72,7 +72,7 @@ def main():
                 elif not low <= address < high:
                     problems.append(f'{source}:{name} at 0x{address:08x}, expected {where}')
     assert not problems, 'FAIL: ' + '; '.join(problems)
-    print('PASS: USB driver buffer code in flash and USB/cellular/Ethernet/relay state in PSRAM (%s)' % elf.name)
+    print('PASS: USB driver buffer code in flash and USB/cellular/Ethernet state in PSRAM (%s)' % elf.name)
 
 
 if __name__ == '__main__':

@@ -14,7 +14,7 @@ private=Path(__file__).resolve().parents[1]/'build/private-device'
 if not a.output.resolve().is_relative_to(private.resolve()) or a.output.exists():
     parser.error('Use a new report directory under ignored build/private-device/')
 api=login(a.host,source_ip=a.lan,interface_index=a.interface)
-KEYS=('enabled','interface','tunnel_port','peers','groups','bridge_groups')
+KEYS=('enabled','interface','tunnel_port','peers','groups')
 def config(): return {k:v for k,v in api('/api/mesh-relay').items() if k in KEYS}
 original=config(); before=api('/api/status'); assert before['version']==a.expected_version
 assert not original['enabled'], 'Do not replace an actively used relay'
@@ -34,8 +34,8 @@ def wait_state(predicate,seconds=15):
         time.sleep(.5)
     raise AssertionError('relay state: '+d.get('status','unknown'))
 G='239.255.42.99';PORT=46001;TUNNEL=4430
-c=dict(enabled=True,interface='uplink',tunnel_port=TUNNEL,peers=a.peer,groups=f'{G}:{PORT}',bridge_groups=False)
-def frame(payload,group=G,port=PORT): return b'MR\x01\0'+socket.inet_aton(group)+struct.pack('!H',port)+payload
+c=dict(enabled=True,interface='uplink',tunnel_port=TUNNEL,peers=a.peer,groups=f'{G}:{PORT}')
+def frame(payload,group=G,port=PORT): return b'MR\x02\0'+socket.inet_aton(group)+struct.pack('!H',port)+payload
 def token(prefix): return prefix+secrets.token_bytes(12)
 lan=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);lan.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
 lan.bind(('',PORT));lan.setsockopt(socket.IPPROTO_IP,socket.IP_ADD_MEMBERSHIP,socket.inet_aton(G)+socket.inet_aton(a.lan))
@@ -87,7 +87,7 @@ try:
     p=token(b'dup-');drain(lan)
     peer.sendto(frame(p),(esp_ip,TUNNEL));check('first duplicate candidate accepted',receive(lan,p,esp_source=a.host))
     peer.sendto(frame(p),(esp_ip,TUNNEL));check('duplicate suppressed',not receive(lan,p,seconds=1,esp_source=a.host))
-    for name,data in [('wrong group',frame(token(b'wrong-'),group='239.255.42.98')),('bad protocol',b'XR\x01\0'+frame(token(b'bad-'))[4:]),('oversize',frame(b'x'*1401))]:
+    for name,data in [('wrong group',frame(token(b'wrong-'),group='239.255.42.98')),('bad protocol',b'XR\x02\0'+frame(token(b'bad-'))[4:]),('oversize',frame(b'x'*1401))]:
         prior=api('/api/mesh-relay')['from_peers'];peer.sendto(data,(esp_ip,TUNNEL));time.sleep(.4)
         check(name+' rejected',api('/api/mesh-relay')['from_peers']==prior)
     prior=api('/api/mesh-relay')['to_peers'];physical.sendto(token(b'unicast-'),(a.host,PORT));time.sleep(.4)

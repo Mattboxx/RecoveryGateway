@@ -480,3 +480,30 @@ size_t log_capture_read_since(uint64_t since_seq, char *out, size_t out_size,
     if (new_seq) *new_seq = cur_seq;
     return written;
 }
+
+/* JSON consumers require well-formed UTF-8 even when a byte ring wraps in
+ * the middle of a character. These helpers never modify the original ring. */
+size_t log_capture_utf8_width(const char *text, size_t remaining)
+{
+    if (!text || !remaining) return 0;
+    const unsigned char *p = (const unsigned char *)text;
+    unsigned a = p[0];
+    if (a < 0x80) return 1;
+    size_t n = a >= 0xc2 && a <= 0xdf ? 2 :
+               a >= 0xe0 && a <= 0xef ? 3 : a >= 0xf0 && a <= 0xf4 ? 4 : 0;
+    if (!n || remaining < n) return 0;
+    for (size_t i = 1; i < n; i++) if ((p[i] & 0xc0) != 0x80) return 0;
+    if ((a == 0xe0 && p[1] < 0xa0) || (a == 0xed && p[1] >= 0xa0) ||
+        (a == 0xf0 && p[1] < 0x90) || (a == 0xf4 && p[1] >= 0x90)) return 0;
+    return n;
+}
+
+void log_capture_sanitize_utf8(char *text, size_t length)
+{
+    if (!text) return;
+    for (size_t i = 0; i < length;) {
+        size_t n = log_capture_utf8_width(text + i, length - i);
+        if (!n) text[i++] = '?';
+        else i += n;
+    }
+}

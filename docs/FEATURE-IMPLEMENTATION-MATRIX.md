@@ -1,5 +1,12 @@
 # Feature implementation and validation matrix
 
+The active relay increment is generic UDP only: exact group/port preservation,
+no link-local forwarding or application-specific translation, lazy enabled-only
+PSRAM workspace, and versioned settings requiring review after migration.
+Log JSON uses strict UTF-8 handling without resizing the capture buffers.
+Exact continuation and measured validation are in ignored
+`build/nat-multicast/CURRENT.md` and `RESUME.md`.
+
 Current extensions retain all requirements below. Optional multicast relay
 belongs to Network Gateway (`main/mesh_relay.c`, `docs/MULTICAST-RELAY.md`);
 TCP reply-interface handling is in `main/tailnet_tcp.c`. MicroLink supplies

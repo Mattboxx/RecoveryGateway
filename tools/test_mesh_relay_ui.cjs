@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const { install } = require('./ui_fixture.cjs');
 const config = () => ({ enabled: false, interface: 'uplink', tunnel_port: 4430,
-  peers: '', groups: '239.0.0.69:4403', bridge_groups: false, status: 'Off',
+  peers: '', groups: '239.255.42.1:5000', status: 'Off',
   to_peers: 0, from_peers: 0, dropped_duplicate: 0, dropped_budget: 0,
   dropped_unknown_peer: 0, dropped_unknown_group: 0, dropped_source: 0, send_errors: 0 });
 (async () => {
@@ -43,7 +43,7 @@ const config = () => ({ enabled: false, interface: 'uplink', tunnel_port: 4430,
       await page.click('#mrelay-save');
       await page.waitForFunction(() => document.getElementById('mrelay-badge').textContent === 'Waiting');
       assert.deepEqual(saved, { enabled: true, interface: 'uplink', tunnel_port: 4430,
-        peers: '100.64.0.2', groups: '239.0.0.69:4403', bridge_groups: false });
+        peers: '100.64.0.2', groups: '239.255.42.1:5000' });
       assert.equal(await page.locator('#mrelay-save').isDisabled(), true);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
       assert.equal(overflow, false, `horizontal overflow at ${width}px`);

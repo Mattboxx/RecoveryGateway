@@ -2,6 +2,7 @@
 No RTC persistence, concurrent tasks or physical crash/power test is claimed.
 LOG_SANITIZE=1 enables host ASan/UBSan.
 """
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -33,7 +34,7 @@ program = r'''
 static char *s_buf;static size_t s_head,s_count,s_cap;static uint64_t s_seq;static int s_lock,s_precrash_lock;
 static struct {size_t head,count;char data[PRECRASH_RING_BYTES];} s_precrash;
 #include <time.h>
-''' + function('static int64_t log_boot_ms(') + function('static void buffer_append(') + function('size_t log_capture_read(') + function('size_t log_capture_read_since(') + function('void log_capture_clear(') + r'''
+''' + function('size_t log_capture_utf8_width(') + function('void log_capture_sanitize_utf8(') + function('static int64_t log_boot_ms(') + function('static void buffer_append(') + function('size_t log_capture_read(') + function('size_t log_capture_read_since(') + function('void log_capture_clear(') + r'''
 static void test_log_http(void);
 int main(void){
  s_cap=DEFAULT_BUFFER_BYTES;s_buf=calloc(s_cap,1);char input[1024],*out=calloc(s_cap+1,1);assert(s_buf&&out&&s_cap==16*1024);
@@ -57,7 +58,7 @@ program += r'''
 #include <stdbool.h>
 #include <sys/time.h>
 typedef int esp_err_t;
-typedef struct { size_t calls, fail_at, length; char output[2048]; } httpd_req_t;
+typedef struct { size_t calls, fail_at, length; char output[16384]; } httpd_req_t;
 #define ESP_OK 0
 #define ESP_FAIL (-2)
 #define ESP_ERR_NOT_FOUND (-1)
@@ -99,6 +100,32 @@ static void test_log_http(void) {
    assert(log_raw_handler(&broken) == ESP_ERR_HTTPD_RESP_SEND);
    assert(broken.calls == fail);
  }
+
+ /* Byte ring edges and invalid bytes must never make the JSON undecodable. */
+ const unsigned char mixed[]={0x80,'a',0xc0,0xaf,0xe0,0x80,0x80,0xed,0xa0,0x80,
+     0xf4,0x90,0x80,0x80,0xc3,0xa8,0xe2,0x82,0xac,0xf0,0x9f,0x92,0xa1,0xe2,0x82};
+ char preview[sizeof mixed];memcpy(preview,mixed,sizeof mixed);
+ log_capture_sanitize_utf8(preview,sizeof preview);
+ for(size_t i=0;i<sizeof preview;){size_t w=log_capture_utf8_width(preview+i,sizeof preview-i);assert(w);i+=w;}
+ assert(!memcmp(preview+14,mixed+14,9)&&preview[0]=='?'&&preview[23]=='?'&&preview[24]=='?');
+ assert(!log_capture_utf8_width(NULL,1)&&!log_capture_utf8_width("",0));
+ for(unsigned v=0;v<256;v++){char one=(char)v;assert(log_capture_utf8_width(&one,1)==(v<128?1u:0u));}
+ const char *valid[]={"\xc2\x80","\xdf\xbf","\xe0\xa0\x80","\xed\x9f\xbf","\xef\xbf\xbf","\xf0\x90\x80\x80","\xf4\x8f\xbf\xbf"};
+ for(size_t v=0;v<sizeof valid/sizeof *valid;v++){
+   size_t n=strlen(valid[v]);assert(log_capture_utf8_width(valid[v],n)==n);
+   for(size_t short_len=1;short_len<n;short_len++)assert(!log_capture_utf8_width(valid[v],short_len));
+ }
+
+ log_capture_sanitize_utf8(NULL,10);
+ log_capture_clear();buffer_append((const char*)mixed,sizeof mixed);
+ response=(httpd_req_t){0};assert(log_raw_handler(&response)==ESP_OK);
+ printf("JSON_FIXTURE:%.*s\n",(int)response.length,response.output);
+ /* A valid multi-byte character exactly straddles the previous chunk edge. */
+ memset(source,'x',sizeof source);memcpy(source+1023,"\xe2\x82\xac",3);
+ source[1197]=0;source[1198]='"';source[1199]='\\';
+ log_capture_clear();buffer_append(source,sizeof source);
+ response=(httpd_req_t){0};assert(log_raw_handler(&response)==ESP_OK);
+ printf("JSON_FIXTURE:%.*s\n",(int)response.length,response.output);
  puts("PASS live-log HTTP chunks and early termination for all write failures");
 }
 '''
@@ -117,4 +144,13 @@ with tempfile.TemporaryDirectory(prefix='log-capture-') as folder:
     if os.environ.get('LOG_SANITIZE') == '1':
         flags += ['-fsanitize=address,undefined', '-fno-omit-frame-pointer']
     subprocess.run([os.environ.get('CC','gcc'), *flags, str(c), '-o', str(binary)], check=True)
-    subprocess.run([str(binary)], check=True, timeout=30)
+    result = subprocess.run([str(binary)], check=True, timeout=30, capture_output=True)
+    fixtures = [json.loads(line[len(b'JSON_FIXTURE:'):].decode('utf-8'))
+                for line in result.stdout.splitlines() if line.startswith(b'JSON_FIXTURE:')]
+    assert len(fixtures) == 2
+    assert fixtures[0]['data'].startswith(r'\x80a\xc0\xaf')
+    assert 'è€💡' in fixtures[0]['data'] and fixtures[0]['data'].endswith(r'\xe2\x82')
+    assert fixtures[1]['data'][1023:1024] == '€' and '\0' in fixtures[1]['data']
+    print('PASS: strict UTF-8 JSON, preserved valid characters, invalid-byte escapes and chunk boundaries')
+    for line in result.stdout.decode('utf-8').splitlines():
+        if not line.startswith('JSON_FIXTURE:'): print(line)

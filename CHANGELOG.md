@@ -21,6 +21,12 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- Keep log JSON valid when a ring boundary or captured bytes contain incomplete
+  or invalid UTF-8. Preserve valid characters and expose invalid raw bytes as
+  escaped text, without enlarging log buffers.
+- Preserve exact multicast groups and ports, block all link-local groups and
+  allocate packet/deduplication storage only while enabled. Previous relay
+  settings require review before using the version-2 wire format.
 - Expose non-identifying policy-denial counts in authenticated full system
   diagnostics without relaxing authorization or retaining packet contents.
 - Keep replies to local TCP services on the tunnel that accepted the connection,

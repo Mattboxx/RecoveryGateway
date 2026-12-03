@@ -18,12 +18,7 @@ void mesh_relay_default_config(mesh_relay_config_t *c)
     memset(c, 0, sizeof *c);
     c->iface = MESH_RELAY_IF_UPLINK;
     c->tunnel_port = MESH_RELAY_DEFAULT_TUNNEL_PORT;
-    c->bridge = 1;
-    /* Meshtastic: older/stock firmware and current FW+, one family. */
-    c->groups[0].group = MESH_RELAY_LEGACY_GROUP;
-    c->groups[0].port = MESH_RELAY_DEFAULT_PORT;
-    c->groups[1].group = MESH_RELAY_DEFAULT_GROUP;
-    c->groups[1].port = MESH_RELAY_DEFAULT_PORT;
+
 }
 
 static uint8_t octet(uint32_t ip_nbo, int i) {return (uint8_t)(ip_nbo >> (8 * i));}
@@ -37,16 +32,14 @@ static bool unicast_ok(uint32_t ip)
 static bool group_ok(uint32_t ip)
 {
     uint8_t a = octet(ip, 0);
-    /* 224.0.0.0/24 carries link-local protocols (IGMP, mDNS, ...): never relayed,
-     * except 224.0.0.69, Meshtastic's group before FW+ build 38 and in stock firmware. */
-    if (ip == MESH_RELAY_LEGACY_GROUP) return true;
+    /* Link-local multicast never leaves its originating link. */
     return a >= 224 && a <= 239 && !(a == 224 && octet(ip, 1) == 0 && octet(ip, 2) == 0);
 }
 
 bool mesh_relay_config_valid(const mesh_relay_config_t *c, char *why, size_t cap)
 {
     if (!c) {why_set(why, cap, "missing settings"); return false;}
-    if (c->enabled > 1 || c->iface > MESH_RELAY_IF_AP || c->bridge > 1) {why_set(why, cap, "invalid mode"); return false;}
+    if (c->enabled > 1 || c->iface > MESH_RELAY_IF_AP) {why_set(why, cap, "invalid mode"); return false;}
     for (size_t i = 0; i < sizeof c->reserved; i++) if (c->reserved[i]) {why_set(why, cap, "invalid mode"); return false;}
     if (!c->tunnel_port) {why_set(why, cap, "tunnel port must be 1-65535"); return false;}
     int peers = 0, groups = 0;
@@ -58,11 +51,12 @@ bool mesh_relay_config_valid(const mesh_relay_config_t *c, char *why, size_t cap
     }
     for (int i = 0; i < MESH_RELAY_MAX_GROUPS; i++) {
         const mesh_relay_group_t *g = &c->groups[i];
+        if (g->reserved) {why_set(why, cap, "invalid group settings"); return false;}
         if (!g->port) {
             if (g->group) {why_set(why, cap, "group without a port"); return false;}
             continue;
         }
-        if (!group_ok(g->group)) {why_set(why, cap, "group must be 224.0.0.69 or a multicast address 224.0.1.0-239.255.255.255"); return false;}
+        if (!group_ok(g->group)) {why_set(why, cap, "group must be multicast 224.0.1.0-239.255.255.255"); return false;}
         if (g->port == c->tunnel_port) {why_set(why, cap, "tunnel port must differ from the group ports"); return false;}
         for (int j = 0; j < i; j++)
             if (c->groups[j].port == g->port && c->groups[j].group == g->group) {why_set(why, cap, "group listed twice"); return false;}
@@ -122,8 +116,8 @@ bool mesh_relay_parse_groups(const char *text, mesh_relay_group_t out[MESH_RELAY
         uint32_t ip;
         if (n == MESH_RELAY_MAX_GROUPS) {why_set(why, cap, "at most 4 groups"); return false;}
         const char *end = parse_ipv4(p, &ip);
-        if (!end || !group_ok(ip)) {why_set(why, cap, "group must be a multicast address such as 239.0.0.69 (224.0.0.x only 224.0.0.69)"); return false;}
-        if (*end != ':') {why_set(why, cap, "group needs a port, such as 239.0.0.69:4403"); return false;}
+        if (!end || !group_ok(ip)) {why_set(why, cap, "group must be multicast, for example 239.255.42.1; link-local is blocked"); return false;}
+        if (*end != ':') {why_set(why, cap, "group needs a port, such as 239.255.42.1:5000"); return false;}
         p = end + 1;
         unsigned port = 0, digits = 0;
         while (*p >= '0' && *p <= '9') {port = port * 10 + (unsigned)(*p++ - '0'); if (++digits > 5) break;}
@@ -176,11 +170,11 @@ void mesh_relay_format_groups(const mesh_relay_group_t groups[MESH_RELAY_MAX_GRO
     }
 }
 
-/* Frame: 'M' 'R' version(1) flags(0) group(4, network order) port(2, big endian) payload. */
+/* Frame: 'M' 'R' version(2) flags(0) group(4, network order) port(2, big endian) payload. */
 size_t mesh_relay_encap(uint32_t group, uint16_t port, const uint8_t *payload, size_t len, uint8_t *out, size_t cap)
 {
     if (!out || (!payload && len) || len > MESH_RELAY_MAX_PAYLOAD || cap < MESH_RELAY_HEADER_LEN + len) return 0;
-    out[0] = 'M'; out[1] = 'R'; out[2] = 1; out[3] = 0;
+    out[0] = 'M'; out[1] = 'R'; out[2] = 2; out[3] = 0;
     memcpy(out + 4, &group, 4);
     out[8] = (uint8_t)(port >> 8); out[9] = (uint8_t)port;
     if (len) memcpy(out + MESH_RELAY_HEADER_LEN, payload, len);
@@ -191,7 +185,7 @@ bool mesh_relay_decap(const uint8_t *frame, size_t len, uint32_t *group, uint16_
                       const uint8_t **payload, size_t *payload_len)
 {
     if (!frame || len < MESH_RELAY_HEADER_LEN || len > MESH_RELAY_HEADER_LEN + MESH_RELAY_MAX_PAYLOAD) return false;
-    if (frame[0] != 'M' || frame[1] != 'R' || frame[2] != 1 || frame[3] != 0) return false;
+    if (frame[0] != 'M' || frame[1] != 'R' || frame[2] != 2 || frame[3] != 0) return false;
     memcpy(group, frame + 4, 4);
     *port = (uint16_t)((frame[8] << 8) | frame[9]);
     *payload = frame + MESH_RELAY_HEADER_LEN;
@@ -199,11 +193,12 @@ bool mesh_relay_decap(const uint8_t *frame, size_t len, uint32_t *group, uint16_
     return *port != 0;
 }
 
-uint32_t mesh_relay_hash(uint16_t port, const uint8_t *payload, size_t len)
+uint32_t mesh_relay_hash(uint32_t group, uint16_t port, const uint8_t *payload, size_t len)
 {
     uint32_t h = 2166136261u;   /* FNV-1a */
-    uint8_t key[2];
-    key[0] = (uint8_t)(port >> 8); key[1] = (uint8_t)port;
+    uint8_t key[6];
+    memcpy(key, &group, 4);
+    key[4] = (uint8_t)(port >> 8); key[5] = (uint8_t)port;
     for (size_t i = 0; i < sizeof key; i++) {h ^= key[i]; h *= 16777619u;}
     for (size_t i = 0; i < len; i++) {h ^= payload[i]; h *= 16777619u;}
     return h;
@@ -299,10 +294,20 @@ static atomic_uint s_retry_at;
 static atomic_uint s_drop_budget;
 static atomic_uint s_to_peers, s_from_peers, s_drop_dup, s_drop_peer, s_drop_group, s_drop_source, s_send_errors;
 static atomic_uint s_last_local_s, s_last_peer_s;
+static bool s_review_required;
 static char s_status[MESH_RELAY_TEXT_LEN] = "Off";
-EXT_RAM_BSS_ATTR static uint8_t s_rx[MESH_RELAY_HEADER_LEN + MESH_RELAY_MAX_PAYLOAD + 1];
-EXT_RAM_BSS_ATTR static uint8_t s_tx[MESH_RELAY_HEADER_LEN + MESH_RELAY_MAX_PAYLOAD];
-EXT_RAM_BSS_ATTR static mesh_relay_seen_t s_seen;
+/* Allocated once per enabled worker, only in PSRAM; never per datagram. */
+typedef struct {
+    uint8_t rx[MESH_RELAY_HEADER_LEN + MESH_RELAY_MAX_PAYLOAD + 1];
+    uint8_t tx[MESH_RELAY_HEADER_LEN + MESH_RELAY_MAX_PAYLOAD];
+    mesh_relay_seen_t seen;
+} relay_workspace_t;
+static void apply(void);
+
+static relay_workspace_t *workspace_create(void)
+{
+    return heap_caps_calloc(1, sizeof(relay_workspace_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+}
 
 static uint32_t now_ms(void) {return (uint32_t)(esp_timer_get_time() / 1000);}
 static uint32_t now_s(void) {return (uint32_t)(esp_timer_get_time() / 1000000);}
@@ -325,27 +330,48 @@ static void load(mesh_relay_config_t *c)
     size_t n = sizeof r;
     /* Fail closed: a damaged record means the defaults (off). */
     esp_err_t err = nvs_get_blob(h, "mrelay_cfg", &r, &n);
-    if (err == ESP_OK && n == sizeof r && r.magic == CFG_MAGIC && r.version == 2 &&
+    if (err == ESP_OK && n == sizeof r && r.magic == CFG_MAGIC && r.version == 3 &&
         r.checksum == checksum(&r) && mesh_relay_config_valid(&r.config, NULL, 0)) *c = r.config;
-    else if (err == ESP_OK && n == sizeof(cfg_record_v1_t)) {
-        /* First build: same fields without the bridge byte; it always bridged. */
-        cfg_record_v1_t old;
-        memcpy(&old, &r, sizeof old);
-        mesh_relay_config_t m;
-        mesh_relay_default_config(&m);
-        m.enabled = old.config.enabled; m.iface = old.config.iface; m.tunnel_port = old.config.tunnel_port;
-        memcpy(m.peers, old.config.peers, sizeof m.peers);
-        memcpy(m.groups, old.config.groups, sizeof m.groups);
-        m.bridge = 1;
-        if (old.magic == CFG_MAGIC && old.version == 1 && old.checksum == checksum_v1(&old) &&
-            mesh_relay_config_valid(&m, NULL, 0)) *c = m;
+    else if (err == ESP_OK &&
+             ((n == sizeof r && r.magic == CFG_MAGIC && r.version == 2 && r.checksum == checksum(&r)) ||
+              n == sizeof(cfg_record_v1_t))) {
+        mesh_relay_config_t m = {0};
+        bool valid_record = false;
+        if (n == sizeof r) {
+            m = r.config;
+            /* Previous record's final option byte is no longer meaningful. */
+            valid_record = m.reserved[0] <= 1 && !m.reserved[1] && !m.reserved[2] && !m.reserved[3];
+            memset(m.reserved, 0, sizeof m.reserved);
+        } else {
+            cfg_record_v1_t old;
+            memcpy(&old, &r, sizeof old);
+            valid_record = old.magic == CFG_MAGIC && old.version == 1 && old.checksum == checksum_v1(&old);
+            m.enabled = old.config.enabled; m.iface = old.config.iface; m.tunnel_port = old.config.tunnel_port;
+            memcpy(m.peers, old.config.peers, sizeof m.peers);
+            memcpy(m.groups, old.config.groups, sizeof m.groups);
+        }
+        /* Changed wire/destination semantics require an explicit review/save.
+         * Remove unsupported link-local entries, retaining other valid choices. */
+        for (int i = 0; i < MESH_RELAY_MAX_GROUPS; i++) {
+            uint32_t ip = m.groups[i].group;
+            if (octet(ip, 0) == 224 && !octet(ip, 1) && !octet(ip, 2))
+                memset(&m.groups[i], 0, sizeof m.groups[i]);
+        }
+        if (valid_record && m.enabled <= 1) {
+            m.enabled = 0;
+            if (mesh_relay_config_valid(&m, NULL, 0)) {
+                *c = m;
+                s_review_required = true;
+                snprintf(s_status, sizeof s_status, "Off: review multicast settings and save before enabling");
+            }
+        }
     }
     nvs_close(h);
 }
 
 static esp_err_t save(const mesh_relay_config_t *c)
 {
-    cfg_record_t r = {.magic = CFG_MAGIC, .version = 2, .config = *c};
+    cfg_record_t r = {.magic = CFG_MAGIC, .version = 3, .config = *c};
     r.checksum = checksum(&r);
     nvs_handle_t h;
     esp_err_t err = nvs_open(NVS_NAMESPACE, NVS_READWRITE, &h);
@@ -396,10 +422,10 @@ static void tunnel_snapshot_cb(void *arg)
 
 /* Packet metadata is mandatory: a spoofed peer source on LAN must never
  * enter the Tailnet-to-multicast path. The PCB is bound to the netif too. */
-static int receive_on(int fd, uint32_t *source, uint32_t *destination, unsigned expected_if)
+static int receive_on(relay_workspace_t *w, int fd, uint32_t *source, uint32_t *destination, unsigned expected_if)
 {
     struct sockaddr_in from = {0};
-    struct iovec iov = {.iov_base = s_rx, .iov_len = sizeof s_rx};
+    struct iovec iov = {.iov_base = w->rx, .iov_len = sizeof w->rx};
     union {struct cmsghdr align; uint8_t bytes[CMSG_SPACE(sizeof(struct in_pktinfo))];} control;
     struct msghdr msg = {.msg_name = &from, .msg_namelen = sizeof from,
         .msg_iov = &iov, .msg_iovlen = 1, .msg_control = control.bytes,
@@ -495,28 +521,18 @@ static bool open_all(const mesh_relay_config_t *c, const esp_netif_ip_info_t *in
     return true;
 }
 
-static int family_size(const mesh_relay_config_t *c, uint16_t port)
+/* One exact destination, even when multiple groups share a receive socket. */
+static void emit_local(const sockets_t *s, int owner, uint32_t group, uint16_t port, const uint8_t *data, size_t len)
 {
-    int n = 0;
-    for (int i = 0; i < MESH_RELAY_MAX_GROUPS; i++) if (c->groups[i].port == port) n++;
-    return n;
+    struct sockaddr_in to = {.sin_family = AF_INET, .sin_port = htons(port), .sin_addr.s_addr = group};
+    if (sendto(s->group_fd[owner], data, len, 0, (struct sockaddr *)&to, sizeof to) < 0)
+        atomic_fetch_add(&s_send_errors, 1);
 }
 
-/* Send to every group of the owner's port through the owner's socket. */
-static void emit_local(const mesh_relay_config_t *c, const sockets_t *s, int owner, const uint8_t *data, size_t len)
-{
-    uint16_t port = c->groups[owner].port;
-    for (int i = 0; i < MESH_RELAY_MAX_GROUPS; i++) {
-        if (c->groups[i].port != port) continue;
-        struct sockaddr_in to = {.sin_family = AF_INET, .sin_port = htons(port), .sin_addr.s_addr = c->groups[i].group};
-        if (sendto(s->group_fd[owner], data, len, 0, (struct sockaddr *)&to, sizeof to) < 0) atomic_fetch_add(&s_send_errors, 1);
-    }
-}
-
-static void from_local(const mesh_relay_config_t *c, const sockets_t *s, int index)
+static void from_local(relay_workspace_t *w, const mesh_relay_config_t *c, const sockets_t *s, int index)
 {
     uint32_t src = 0, destination = 0;
-    int n = receive_on(s->group_fd[index], &src, &destination, s->local_index);
+    int n = receive_on(w, s->group_fd[index], &src, &destination, s->local_index);
     if (n < 0 || !mesh_relay_group_allowed(c, destination, c->groups[index].port)) {
         atomic_fetch_add(&s_drop_group, 1);
         return;
@@ -527,27 +543,24 @@ static void from_local(const mesh_relay_config_t *c, const sockets_t *s, int ind
         return;
     }
     const mesh_relay_group_t *g = &c->groups[index];
-    if (mesh_relay_seen(&s_seen, mesh_relay_hash(g->port, s_rx, (size_t)n), now_ms())) {
+    if (mesh_relay_seen(&w->seen, mesh_relay_hash(destination, g->port, w->rx, (size_t)n), now_ms())) {
         atomic_fetch_add(&s_drop_dup, 1);
         return;
     }
-    /* Preserve the port-family protocol: local bridging is optional, and
-     * remote receivers emit to all configured groups sharing this port. */
-    if (c->bridge && family_size(c, g->port) > 1) emit_local(c, s, index, s_rx, (size_t)n);
-    size_t len = mesh_relay_encap(destination, g->port, s_rx, (size_t)n, s_tx, sizeof s_tx);
+    size_t len = mesh_relay_encap(destination, g->port, w->rx, (size_t)n, w->tx, sizeof w->tx);
     for (int i = 0; len && i < MESH_RELAY_MAX_PEERS; i++) {
         if (!c->peers[i]) continue;
         struct sockaddr_in to = {.sin_family = AF_INET, .sin_port = htons(c->tunnel_port), .sin_addr.s_addr = c->peers[i]};
-        if (sendto(s->tunnel_fd, s_tx, len, 0, (struct sockaddr *)&to, sizeof to) < 0) atomic_fetch_add(&s_send_errors, 1);
+        if (sendto(s->tunnel_fd, w->tx, len, 0, (struct sockaddr *)&to, sizeof to) < 0) atomic_fetch_add(&s_send_errors, 1);
         else atomic_fetch_add(&s_to_peers, 1);
     }
     atomic_store(&s_last_local_s, now_s());
 }
 
-static void from_peer(const mesh_relay_config_t *c, const sockets_t *s)
+static void from_peer(relay_workspace_t *w, const mesh_relay_config_t *c, const sockets_t *s)
 {
     uint32_t source = 0, destination = 0;
-    int n = receive_on(s->tunnel_fd, &source, &destination, s->tunnel_index);
+    int n = receive_on(w, s->tunnel_fd, &source, &destination, s->tunnel_index);
     if (n < 0 || destination != s->tunnel_ip) {
         atomic_fetch_add(&s_drop_source, 1);
         return;
@@ -558,24 +571,43 @@ static void from_peer(const mesh_relay_config_t *c, const sockets_t *s)
     const uint8_t *payload;
     size_t plen;
     int index = -1;
-    /* Only a configured group/port may select the local port family. */
-    if (mesh_relay_decap(s_rx, (size_t)n, &group, &port, &payload, &plen) &&
+    /* Only an exact configured group/port may select the local socket. */
+    if (mesh_relay_decap(w->rx, (size_t)n, &group, &port, &payload, &plen) &&
         mesh_relay_group_allowed(c, group, port)) index = mesh_relay_port_owner(c, port);
     if (index < 0 || s->group_fd[index] < 0) {atomic_fetch_add(&s_drop_group, 1); return;}
     /* Recorded so the copy coming back from the LAN (or from another peer) is not relayed again. */
-    if (mesh_relay_seen(&s_seen, mesh_relay_hash(port, payload, plen), now_ms())) {
+    if (mesh_relay_seen(&w->seen, mesh_relay_hash(group, port, payload, plen), now_ms())) {
         atomic_fetch_add(&s_drop_dup, 1);
         return;
     }
     unsigned errors = atomic_load(&s_send_errors);
-    emit_local(c, s, index, payload, plen);
+    emit_local(s, index, group, port, payload, plen);
     if (atomic_load(&s_send_errors) == errors) atomic_fetch_add(&s_from_peers, 1);
     atomic_store(&s_last_peer_s, now_s());
+}
+
+static void worker_done(sockets_t *s, relay_workspace_t *w)
+{
+    close_all(s);
+    heap_caps_free(w);
+    /* Release socket/workspace ownership before allowing a new worker. A
+     * concurrent enable during teardown is picked up by apply(), not lost. */
+    atomic_store(&s_running, false);
+    apply();
+    task_reaper_self_delete();
 }
 
 static void worker(void *arg)
 {
     (void)arg;
+    relay_workspace_t *w = workspace_create();
+    if (!w) {
+        atomic_store(&s_retry_at, now_ms() + 30000);
+        set_status("Waiting for packet memory; retry in 30 seconds%s", NULL);
+        atomic_store(&s_running, false);
+        task_reaper_self_delete();
+        return;
+    }
     sockets_t s;
     for (int i = 0; i < MESH_RELAY_MAX_GROUPS; i++) s.group_fd[i] = -1;
     s.tunnel_fd = -1;
@@ -589,7 +621,6 @@ static void worker(void *arg)
     tunnel_snapshot_t tunnel = {0};
     bool have = false, enough = false;
     mesh_relay_budget_t local_budget = {0}, peer_budget = {0};
-    memset(&s_seen, 0, sizeof s_seen);
     for (;;) {
         unsigned now_generation = atomic_load(&s_generation);
         if (now_generation != generation) {
@@ -604,7 +635,7 @@ static void worker(void *arg)
                 /* Exit only if still off: apply() starts a task only while none runs. */
                 xSemaphoreTake(s_lock, portMAX_DELAY);
                 bool still_off = !s_cfg.enabled;
-                if (still_off) {atomic_store(&s_running, false); snprintf(s_status, sizeof s_status, "Off");}
+                if (still_off) snprintf(s_status, sizeof s_status, "Off");
                 xSemaphoreGive(s_lock);
                 if (still_off) break;
                 generation = UINT32_MAX;
@@ -657,20 +688,19 @@ static void worker(void *arg)
         }
         if (atomic_load(&s_generation) != generation) continue;
         if (FD_ISSET(s.tunnel_fd, &rd)) {
-            if (mesh_relay_admit(&peer_budget, now_ms())) from_peer(&c, &s);
-            else {uint32_t src, dst; receive_on(s.tunnel_fd, &src, &dst, s.tunnel_index); atomic_fetch_add(&s_drop_budget, 1);}
+            if (mesh_relay_admit(&peer_budget, now_ms())) from_peer(w, &c, &s);
+            else {uint32_t src, dst; receive_on(w, s.tunnel_fd, &src, &dst, s.tunnel_index); atomic_fetch_add(&s_drop_budget, 1);}
         }
         for (int i = 0; i < MESH_RELAY_MAX_GROUPS; i++) {
             if (s.group_fd[i] < 0 || !FD_ISSET(s.group_fd[i], &rd)) continue;
             if (atomic_load(&s_generation) != generation) break;
-            if (mesh_relay_admit(&local_budget, now_ms())) from_local(&c, &s, i);
-            else {uint32_t src, dst; receive_on(s.group_fd[i], &src, &dst, s.local_index); atomic_fetch_add(&s_drop_budget, 1);}
+            if (mesh_relay_admit(&local_budget, now_ms())) from_local(w, &c, &s, i);
+            else {uint32_t src, dst; receive_on(w, s.group_fd[i], &src, &dst, s.local_index); atomic_fetch_add(&s_drop_budget, 1);}
         }
         /* Floods cannot turn this optional worker into an unbounded busy loop. */
         vTaskDelay(pdMS_TO_TICKS(10));
     }
-    close_all(&s);
-    task_reaper_self_delete();
+    worker_done(&s, w);
 }
 
 /* Caller holds no lock. Starts the task when enabled and not running; a
@@ -718,9 +748,9 @@ static esp_err_t get_relay(httpd_req_t *req)
     xSemaphoreTake(s_lock, portMAX_DELAY);
     mesh_relay_config_t c = s_cfg;
     cJSON_AddStringToObject(root, "status", s_status);
+    cJSON_AddBoolToObject(root, "review_required", s_review_required);
     xSemaphoreGive(s_lock);
     cJSON_AddBoolToObject(root, "enabled", c.enabled);
-    cJSON_AddBoolToObject(root, "bridge_groups", c.bridge);
     cJSON_AddStringToObject(root, "interface", c.iface == MESH_RELAY_IF_AP ? "ap" : "uplink");
     mesh_relay_format_peers(c.peers, text, sizeof text);
     cJSON_AddStringToObject(root, "peers", text);
@@ -769,7 +799,6 @@ static esp_err_t post_relay(httpd_req_t *req)
     const cJSON *peers = cJSON_GetObjectItemCaseSensitive(root, "peers");
     const cJSON *groups = cJSON_GetObjectItemCaseSensitive(root, "groups");
     const cJSON *port = cJSON_GetObjectItemCaseSensitive(root, "tunnel_port");
-    const cJSON *bridge = cJSON_GetObjectItemCaseSensitive(root, "bridge_groups");   /* optional: absent keeps it */
     ok = cJSON_IsObject(root) && cJSON_IsBool(enabled) && cJSON_IsString(iface) && cJSON_IsString(peers) &&
          cJSON_IsString(groups) && cJSON_IsNumber(port);
     if (ok) {
@@ -782,9 +811,7 @@ static esp_err_t post_relay(httpd_req_t *req)
         ok = false;
         snprintf(why, sizeof why, "tunnel port must be 1-65535");
     }
-    if (ok && bridge && !cJSON_IsBool(bridge)) {ok = false; snprintf(why, sizeof why, "bridge_groups must be true or false");}
     if (ok) next.tunnel_port = (uint16_t)port->valueint;
-    if (ok && bridge) next.bridge = cJSON_IsTrue(bridge);
     if (ok) ok = mesh_relay_parse_peers(peers->valuestring, next.peers, why, sizeof why);
     if (ok) ok = mesh_relay_parse_groups(groups->valuestring, next.groups, why, sizeof why);
     cJSON_Delete(root);
@@ -792,9 +819,13 @@ static esp_err_t post_relay(httpd_req_t *req)
     esp_err_t err = ESP_OK;
     if (ok) {
         xSemaphoreTake(s_lock, portMAX_DELAY);
-        bool changed = memcmp(&s_cfg, &next, sizeof next) != 0;
+        bool changed = s_review_required || memcmp(&s_cfg, &next, sizeof next) != 0;
         if (changed) err = save(&next);   /* persist before publishing */
-        if (changed && err == ESP_OK) s_cfg = next;
+        if (changed && err == ESP_OK) {
+            s_cfg = next;
+            s_review_required = false;
+            if (!next.enabled && !atomic_load(&s_running)) snprintf(s_status, sizeof s_status, "Off");
+        }
         xSemaphoreGive(s_lock);
         if (changed && err == ESP_OK) {apply(); ESP_LOGI(TAG, "%s", next.enabled ? "on" : "off");}
     }

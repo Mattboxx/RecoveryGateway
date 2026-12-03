@@ -26,14 +26,14 @@ if args.host_a==args.host_b or not 1<=args.interface_index<=0xffffffff:
  parser.error('Distinct gateways and a valid physical interface are required')
 HOSTS=(str(args.host_a),str(args.host_b));LAN=str(args.lan_source)
 apis=[login(h,password=os.environ['TEST_DEVICE_PASSWORD_'+('A' if i==0 else 'B')],source_ip=LAN,interface_index=args.interface_index) for i,h in enumerate(HOSTS)]
-KEYS=('enabled','interface','tunnel_port','peers','groups','bridge_groups')
+KEYS=('enabled','interface','tunnel_port','peers','groups')
 def cfg(api):return {k:v for k,v in api('/api/mesh-relay').items() if k in KEYS}
 original=[cfg(a) for a in apis];wol_original=[a('/api/wol') for a in apis];before=[a('/api/status') for a in apis]
 assert all(not c['enabled'] for c in original),'Do not replace an active relay'
 assert all(s['version']==args.expected_version and s['tailscale']['authority_ready'] for s in before)
 ips=[s['tailscale']['tunnel_ip'] for s in before];assert ips[0]!=ips[1]
 G='239.255.42.97';PORT=46007;TUNNEL=4430
-configs=[dict(enabled=True,interface='uplink',tunnel_port=TUNNEL,peers=ips[1-i],groups=f'{G}:{PORT}',bridge_groups=False) for i in range(2)]
+configs=[dict(enabled=True,interface='uplink',tunnel_port=TUNNEL,peers=ips[1-i],groups=f'{G}:{PORT}') for i in range(2)]
 out=args.output;out.mkdir(exist_ok=False)
 report={'scope':'Two physical gateways on the same LAN; relay UDP travels through their distinct Tailnet identities. Each gateway generates a synthetic 102-byte multicast datagram; its own ingress is refused before dedup. PC verifies exact returned bytes and relay source port. Not two remote physical LANs or Ethernet.','checks':[],'before':before,'original_relay':original,'original_wol':wol_original}
 (out/'recovery-private.json').write_text(json.dumps(report,indent=2))
