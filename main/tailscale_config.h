@@ -90,6 +90,8 @@ esp_err_t tailscale_request_connect(void);
 // Routing-decision helpers (called from netif hooks)
 void tailscale_set_subnet(uint32_t ip, uint32_t mask);
 // Caller-owned preview, including AP, additional, 4via6 and exit-node routes.
+/* Empty or newline-separated IPv4/IPv6 CIDRs, max 400 bytes. */
+bool tailscale_validate_routes(const char *text);
 bool tailscale_routes_preview(char *out, size_t capacity);
 // Immutable routes supplied to the current boot's microlink instance.
 const char *tailscale_active_routes(void);

@@ -21,6 +21,9 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- Reject malformed advertised route lists before saving or connecting, with a
+  clear one-CIDR-per-line error instead of repeated control-plane registration
+  failures. Existing valid IPv4/IPv6 routes and empty lists remain supported.
 - Keep log JSON valid when a ring boundary or captured bytes contain incomplete
   or invalid UTF-8. Preserve valid characters and expose invalid raw bytes as
   escaped text, without enlarging log buffers.

@@ -3845,7 +3845,7 @@ static esp_err_t tailscale_save_handler(httpd_req_t *req)
         const cJSON *max_peers = cJSON_GetObjectItem(s, "max_peers");
         const cJSON *region = cJSON_GetObjectItem(s, "default_derp_region");
         const cJSON *threshold = cJSON_GetObjectItem(s, "netcheck_threshold_ms");
-        if ((routes && (!cJSON_IsString(routes) || strlen(routes->valuestring) > 400))
+        if ((routes && (!cJSON_IsString(routes) || !tailscale_validate_routes(routes->valuestring)))
             || (max_peers && (!cJSON_IsNumber(max_peers) || max_peers->valuedouble < 1
                 || max_peers->valuedouble > 64 || max_peers->valuedouble != max_peers->valueint))
             || (region && (!cJSON_IsNumber(region) || region->valuedouble < 0
@@ -3854,7 +3854,7 @@ static esp_err_t tailscale_save_handler(httpd_req_t *req)
                 || threshold->valuedouble > 5000 || threshold->valuedouble != threshold->valueint))) {
             cJSON_Delete(root);
             httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST,
-                                "invalid Tailscale settings: routes max 400 bytes, peers 1-64, DERP 0-65535, threshold 0-5000");
+                                "invalid Tailscale settings: routes need one IPv4/IPv6 CIDR per line (max 400 bytes); peers 1-64, DERP 0-65535, threshold 0-5000");
             return ESP_FAIL;
         }
         const cJSON *loss_mode = cJSON_GetObjectItem(s, "control_loss_mode");

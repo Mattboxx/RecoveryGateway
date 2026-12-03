@@ -127,3 +127,9 @@ service. Add this to the existing ACL list, preserving other rules. Use the
 equivalent scoped grant if that policy uses grants. Remove laboratory exceptions
 afterward. Client machines that already accept VPN subnet routes can select a
 different path; verify their actual next hop as well as the gateway diagnostic.
+
+Manual advertised subnet routes use one valid IPv4/IPv6 CIDR per line. Comma-
+separated or malformed entries are rejected before saving; existing invalid
+records fail closed before connecting, leaving the saved text available for
+correction in the Web UI. Route advertisements still require administrative
+approval and do not grant service access.
