@@ -46,8 +46,7 @@ multicast application domains.
   The duplicate cache holds 256 keys, enough for both admission budgets across
   the five-second window including fixed-window bursts. Receive buffers are limited to 4096 bytes each. Four sockets are reserved
   when opening, and the relay pauses below a 32 KiB internal-heap reserve or
-  the enabled Resource Guard's limits. These are conservative initial budgets
-  to be qualified on hardware.
+  the enabled Resource Guard's limits. These are admission limits, not a delivery guarantee.
 - While off, no relay worker or socket runs. Small status/config state and
   approximately 5 KiB of packet/deduplication buffers reside in the image/PSRAM.
   Packet metadata and socket receive-buffer support add small SDK-wide state.
@@ -109,4 +108,6 @@ Explicit LAN-to-Tailnet Service Gateway port mappings retain their own NAPT.
 UDP NAT and exit-node/default-route behavior are unchanged. The multicast relay
 is independent of this correction and does not require advertising the local
 LAN subnet merely to exchange relay frames between gateway Tailnet addresses.
-The two-gateway TCP exchange still needs its separate end-to-end qualification.
+Avoid overlapping advertised subnets when selecting a remote route: an approved
+standby route need not be the route currently supplied by the control plane.
+Use the route diagnostic and verify the reciprocal return route.

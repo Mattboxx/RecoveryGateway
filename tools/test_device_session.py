@@ -33,6 +33,19 @@ class Client:
 
 
 class Sessions(unittest.TestCase):
+    def test_candidate_snapshot_preserves_config_but_omits_pending_refresh(self):
+        from test_candidate_ota import snapshot
+        def fixture(pending, port):
+            def api(path):
+                if path == '/api/portmap':
+                    return {'refresh_pending': pending, 'rules': [{'port': port}]}
+                if path == '/api/tailnet-forward':
+                    return {'rules': []}
+                return {}
+            return api
+        self.assertEqual(snapshot(fixture(True, 2222)), snapshot(fixture(False, 2222)))
+        self.assertNotEqual(snapshot(fixture(False, 2222)), snapshot(fixture(False, 2223)))
+
     def exercise(self, failures, expected=None):
         client = Client(failures)
         with patch.dict('os.environ', TEST_DEVICE_PASSWORD='fixture-only-not-a-secret'), \

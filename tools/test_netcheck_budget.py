@@ -87,8 +87,8 @@ static EventBits_t xEventGroupGetBits(EventGroupHandle_t g) { (void)g; return no
 /* the MicroLink fields the netcheck uses */
 #define ML_MAX_DERP_REGIONS 32
 #define ML_MAX_DERP_NODES 4
-typedef struct { char hostname[64]; uint16_t stun_port; } ml_derp_node_t;
-typedef struct { uint16_t region_id; ml_derp_node_t nodes[ML_MAX_DERP_NODES]; uint8_t node_count; } ml_derp_region_t;
+typedef struct { char hostname[64]; uint16_t stun_port; bool stun_only; } ml_derp_node_t;
+typedef struct { uint16_t region_id; ml_derp_node_t nodes[ML_MAX_DERP_NODES]; uint8_t node_count; bool avoid; } ml_derp_region_t;
 typedef struct {
     EventGroupHandle_t events;
     int derp_region_count;
@@ -187,6 +187,11 @@ int main(void) {
     setup(R); for (int i = 1; i <= R; i++) rtt_ms[i] = 200; rtt_ms[3] = 15; drop_first[3] = 1;
     best = ml_netcheck_pick_best_derp(&ml);
     if (best != 3 || sent[3] < 2) { printf("FAIL lost-first pick %u sent %d\n", best, sent[3]); return 1; }
+    /* Avoid/STUN-only regions cannot win; a sub-millisecond reply is measured. */
+    setup(3); rtt_ms[1]=0;rtt_ms[2]=1;rtt_ms[3]=20;
+    ml.derp_regions[0].avoid=true;ml.derp_regions[1].nodes[0].stun_only=true;
+    best=ml_netcheck_pick_best_derp(&ml);
+    if(best!=3 || !ml.derp_rtt_ms[0]) { puts("FAIL relay eligibility/zero RTT");return 1; }
     /* 5. stop request */
     setup(R); for (int i = 1; i <= R; i++) rtt_ms[i] = -1; stop_at_us = 2000000;
     best = ml_netcheck_pick_best_derp(&ml);
@@ -285,6 +290,9 @@ int main(void){
     assert(select_measured_derp(&ml)==3 && probes==10 && !ml.derp_rtt_ms[0]);
     ml.derp_regions[0].nodes[0].stun_only=true;
     assert(!select_measured_derp(&ml) && probes==11);
+    ml.derp_regions[0].nodes[0].stun_only=false;
+    ml.derp_regions[0].avoid=true;
+    assert(!select_measured_derp(&ml) && probes==12);
     puts("PASS: unchanged DERP map reuses exact-path results, changed paths and failed probes refresh, single relay skips sweep");
 }
 '''

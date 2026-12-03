@@ -612,3 +612,31 @@ task or timer. Status/Tailscale show pending authority separately if observed.
 Actual coordinator branch/request host tests (mock transport) and Linux
 sanitizers pass; real Tailscale/Headscale reconnect qualification of dev.7 is
 still required. This is not evidence of official-client policy parity.
+
+
+## Tunnel-originated local TCP return path (2026-12-03)
+
+Accepted peer subnets deliberately do not capture all locally originated sockets:
+control-plane connections and private DISCO endpoints must keep their physical
+uplink. This also leaves an otherwise valid TCP reply to a routed AP client with
+no tunnel route when the local service was reached at another interface address.
+
+The TCP input wrapper temporarily supplies the actual WireGuard interface index
+to an otherwise unbound matching listener during SYN processing. lwIP copies its
+existing `netif_idx` byte to the new PCB before the SYN-ACK; the shared listener is
+restored synchronously on tcpip_thread. LAN/AP accepts and explicit bindings stay
+unchanged. There is no new flow table, heap allocation, timer or socket. The
+connection fails rather than falling back to a physical interface if its tunnel
+index disappears. Authorization remains before TCP input, and is not inferred
+from source addresses. The actual-SDK TCP regression tests route inheritance,
+handshake/data, the physical-interface negative and shared/explicit listeners;
+physical qualification is tracked separately.
+
+## DERP selection alignment through upstream v0.1.43 (2026-12-03)
+
+Adapt the first-pick, configured-default, home-eligibility and replacement
+announcement corrections from Csontikka/MicroLink `95bbcf81667c`. Preserve the
+existing five-second cancellable measurement, map/path/epoch-aware cache, TLS
+worker ownership and policy engine. Do not copy upstream's longer probe budget
+or replace the dependency wholesale. The default later-change threshold becomes
+10 ms plus one-third improvement; an explicitly persisted threshold is retained.

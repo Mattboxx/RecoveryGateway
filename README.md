@@ -74,7 +74,23 @@ configuration, peers and measurements. Open an image for the full view.
 
 [Browse the gallery](https://mattboxx.github.io/RecoveryGateway/screenshots/) for mobile, first boot, recovery, alerts, firewall and diagnostics.
 
-## What's new in Firmware 3.1.3
+## What's new in Firmware 3.1.4
+
+- **Optional multicast over the Tailnet.** Connect selected multicast UDP
+  groups between gateway LANs or access points, including Meshtastic networks.
+  Configure **Network → Multicast relay**; it starts off and limits peers,
+  groups and traffic. [Guide and limits](docs/MULTICAST-RELAY.md).
+- **Larger UDP replies reach LAN clients.** Fragmented tunnel packets retain
+  the space needed for forwarding to Wi-Fi or Ethernet. Receive/transmit
+  fragment handling remains separate and subject to current Tailnet policy.
+- **TCP toward accepted subnet routes preserves its source tuple.** Reciprocal
+  routes and Tailnet authorization are still required; Service Gateway rules
+  keep their own NAT behavior.
+- **Smarter relay selection.** The first measurement chooses the closest usable
+  DERP region, honors a configured default, and handles regions marked to avoid.
+- **Portuguese (Brazil)** joins the Web UI language choices.
+
+### Also in 3.1.3
 
 - Passive diagnostics and console settings leave the optional microSD slot idle.
 - **Check SD card** checks or retries the slot explicitly, without enabling recording.

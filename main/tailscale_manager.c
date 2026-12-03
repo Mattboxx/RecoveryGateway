@@ -78,7 +78,7 @@ int32_t tailscale_advertise_exit_node = 0;
 int32_t tailscale_max_peers = 16;
 uint32_t tailscale_exit_node_ip = 0;
 int32_t tailscale_netcheck_override = 1;          /* Upstream 0.1.34: corrected concurrent STUN measurements and sticky region selection. Existing explicit ts_nc_ovr policy is retained. */
-int32_t tailscale_netcheck_threshold_ms = 100;    /* default: 100 ms hysteresis (sticky — home routers rarely beat Frankfurt enough to be worth switching) */
+int32_t tailscale_netcheck_threshold_ms = 10;     /* Later picks need 10 ms and one-third improvement; stored settings are preserved. */
 int32_t tailscale_control_loss_mode = CONTROL_LOSS_KEEP;
 int32_t tailscale_control_loss_grace_s = CONTROL_LOSS_GRACE_DEFAULT;
 _Static_assert(CONTROL_LOSS_KEEP == ML_POLICY_LOSS_KEEP && CONTROL_LOSS_BOUNDED == ML_POLICY_LOSS_BOUNDED

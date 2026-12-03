@@ -32,6 +32,9 @@ license:
   Published 3.0.17 and 3.0.18-beta.2/beta.3 still pin their original MIT snapshots.
   Each release's source and notices identify its exact dependency revision.
 - **Immediate upstream:** https://github.com/Csontikka/microlink.
+  DERP selection refinements from its v0.1.42/v0.1.43 integration
+  (`95bbcf81667c`), originating in esphome-tailscale, are adapted with
+  this edition's existing probe, cache and worker implementation retained.
 - **Original project:** https://github.com/CamM2325/microlink, by
   **Cameron Malone**. Fork lineage: CamM2325 → Csontikka → Mattboxx.
 - **Current fork licence:** GPL-3.0-only with the ESP-IDF linking permission in

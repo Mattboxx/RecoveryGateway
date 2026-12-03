@@ -6,27 +6,35 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [3.1.4] - 2026-12-03
+
 ### Added
 
 - Optional bounded multicast relay between gateway LAN/AP networks through
   the Tailnet, adapted from And137 with interface and destination validation.
   Disabled by default; configure it under Network → Multicast relay.
 
+- Web UI in Portuguese (Brazil), `main/i18n/pt.json`. Selected automatically
+  for `pt-*` browsers and available in the language pickers. Product names and
+  established technical terms (gateway, firewall, uplink, exit node, subnet
+  routes, auth key, …) are kept in English.
+
 ### Fixed
 
+- Keep replies to local TCP services on the tunnel that accepted the connection,
+  without changing the listener's availability on LAN/AP or allocating flow state.
+- Pick the closest usable DERP region on the first measurement, honor configured
+  defaults, and leave regions removed or marked Avoid/STUN-only. Later changes
+  use bounded hysteresis; existing stored settings are preserved. Adapted from
+  Csontikka v0.1.42/v0.1.43 while retaining this edition's probe/cache limits.
+- Leave room for the link header when rebuilding fragmented tunnel packets,
+  allowing larger UDP replies to reach LAN clients through the Service Gateway.
 - Keep receive and transmit fragment collection independent, without relaxing
   current-policy or peer ownership checks.
 - Record missing native-IP ingress metadata used by UDP packet-info consumers.
 - Preserve TCP source tuples toward explicitly accepted peer subnet routes,
   while retaining Service Gateway mappings and UDP/exit-node NAT behavior.
 
-
-### Added
-
-- Web UI in Portuguese (Brazil), `main/i18n/pt.json`. Selected automatically
-  for `pt-*` browsers and available in the language pickers. Product names and
-  established technical terms (gateway, firewall, uplink, exit node, subnet
-  routes, auth key, …) are kept in English.
 
 ## [3.1.3] - 2026-11-28
 

@@ -1,5 +1,20 @@
 # Feature implementation and validation matrix
 
+2026-12-03 active qualification: owner resumed. Current runtime/source/browser
+suite 178/178 PASS. Dev.4 physical large UDP and paired gateway multicast passed;
+the exact final-version image is not yet qualified. Unique host-route approval
+is available for the remaining AP-client/remote-subnet TCP test. Current
+measurements and remaining gates are maintained in the private continuation.
+
+
+Pause checkpoint (2026-12-02): dev.4 link-headroom correction confirmed by actual
+SDK regression and physical large-UDP echo. Two real gateways passed synthetic
+multicast exchange, denial/OFF/loop checks with exact setting restoration.
+Accepted-subnet TCP end-to-end, current-image consolidated validation and final
+release qualification remain pending. A performance attempt failed before any
+measurement; no throughput claim. Detailed private handoff in NEXT-STEPS.
+
+
 Fragment-collector follow-up (2026-12-02): opposite-direction contention fixed in
 MicroLink; deterministic and concurrent host regressions plus ASan/UBSan passed.
 The lock fix alone did not resolve the hardware UDP timeout. A separate missing
