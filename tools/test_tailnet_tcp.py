@@ -89,6 +89,11 @@ int main(void){
  input(&wg,40000,TCP_ACK|TCP_PSH,101,ack,4);assert(echoes==1&&listener->netif_idx==NETIF_NO_INDEX);
  unsigned prior=via_sta;input(&sta,40001,TCP_SYN,200,0,0);
  assert(via_sta==prior+1&&listener->netif_idx==NETIF_NO_INDEX);
+ tcp_offset=0x40;input(&wg,40001,TCP_SYN,200,0,0);tcp_offset=0x50;
+ for(struct tcp_pcb*q=tcp_active_pcbs;q;q=q->next)if(q->remote_port==40001)assert(q->netif_idx==NETIF_NO_INDEX);
+ input(&wg,40001,TCP_SYN,200,0,0);
+ for(struct tcp_pcb*q=tcp_active_pcbs;q;q=q->next)if(q->remote_port==40001)assert(q->netif_idx==NETIF_NO_INDEX);
+
  /* An explicitly physical-interface-bound listener must remain physical. */
  assert(tcp_close(listener)==ERR_OK);
  target_port=81;pcb=tcp_new();assert(pcb&&tcp_bind(pcb,IP_ANY_TYPE,81)==ERR_OK);

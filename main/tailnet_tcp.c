@@ -32,6 +32,7 @@ void __wrap_tcp_input(struct pbuf *p, struct netif *input)
     bool tunnel = input && input->name[0] == 'w' && input->name[1] == 'g' &&
         IP_IS_V4(ip_current_dest_addr()) && IP_IS_V4(ip_current_src_addr());
     bool syn = tunnel && p && pbuf_copy_partial(p, header, sizeof header, 0) == sizeof header &&
+        (header[12] >> 4) >= 5 && (unsigned)(header[12] >> 4) * 4 <= p->tot_len &&
         (header[13] & (TCP_SYN | TCP_ACK | TCP_RST | TCP_FIN)) == TCP_SYN;
     uint16_t source_port = 0, destination_port = 0;
     if (tunnel) {
@@ -40,6 +41,15 @@ void __wrap_tcp_input(struct pbuf *p, struct netif *input)
         if (syn) {
             source_port = ((uint16_t)header[0] << 8) | header[1];
             destination_port = ((uint16_t)header[2] << 8) | header[3];
+            /* Do not move a pre-existing, unbound physical connection merely
+             * because the same tuple is presented through another interface. */
+            for (struct tcp_pcb *c = tcp_active_pcbs; c; c = c->next) {
+                if (c->netif_idx == NETIF_NO_INDEX && c->local_port == destination_port &&
+                    c->remote_port == source_port && IP_IS_V4_VAL(c->local_ip) &&
+                    IP_IS_V4_VAL(c->remote_ip) &&
+                    ip4_addr_cmp(ip_2_ip4(&c->local_ip), &reply.local) &&
+                    ip4_addr_cmp(ip_2_ip4(&c->remote_ip), &reply.remote)) {syn = false; break;}
+            }
         }
     }
     /* Route the first SYN-ACK before a PCB can be pinned. Copies of the IP
