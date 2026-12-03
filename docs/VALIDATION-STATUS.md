@@ -1,44 +1,13 @@
 # Validation records
 
-## Owner-requested pause (2026-12-02)
+## Current increment
 
-Dev.4 exact source `4c61f5ebdc1a`, dependency `a06e0f4f6cc8` installed on both
-owned boards, preserving recovery app slots. Physical large-UDP sweep: 6/6 PASS.
-Actual-SDK Ethernet headroom: old code FAIL, correction PASS (IPv4/IPv6 and both
-orders); ASan/UBSan PASS with the working no-PIE host setup. Actual policy/WG tests
-remain PASS with mock crypto/interfaces. Two physical gateways: eight relay
-checks PASS using synthetic 102-byte generators; all relay/WoL settings restored.
-The old-to-new board-B snapshot alarm was a transient refresh flag, not lost NVS;
-read-only NVS and cross-version API comparison isolated it, and ten session tests
-PASS after excluding only that runtime flag. Device OTA was not repeated for
-this test-helper-only change.
+The source includes bounded multicast relay, accepted-subnet TCP tuple handling,
+fragment link-headroom and DERP selection updates. Exact image provenance and
+execution records are maintained privately in `build/nat-multicast/RESUME.md`.
+The historical records below retain their original scope and dates.
 
-A performance attempt failed before measured runs; temporary rule/lease cleanup
-PASS. Subsequent UDP under the same accepted-route setting PASS, so a proposed
-route-loop explanation is unconfirmed and no routing change was made. Current
-full suite, reciprocal subnet TCP, Ethernet and final stable image remain pending.
-Temporary AP/routing fields restored at pause; pending restart not executed.
-No new test/build after stop. Complete evidence and recovery remain private in
-`build/nat-multicast/PAUSE-20261202.md`; this is not a completion/release claim.
-
-
-## Fragmented UDP follow-up (2026-12-02)
-
-Dev.3 consolidated offline/browser campaign: 177/177 PASS. Actual board A install
-preserved eight settings groups and the stable recovery slot; large-UDP responses
-still failed. The new SDK Ethernet headroom regression reproduced ERR_BUF with
-PBUF_RAW and passes for IPv4/IPv6, in-order/reversed fragments with PBUF_LINK.
-Actual reassembly/policy concurrency and WG receive tests remain PASS (mock
-crypto/interfaces); physical dev.4 qualification is pending. B is connected and
-privately backed up; Tailnet is currently disabled. No two-gateway pass is claimed.
-
-
-## 3.1.4 development qualification (2026-12-02)
-
-Candidate firmware source `ab4c55e62637` / MicroLink `a52f2af1c243`; exact build/image/ELF identities and complete results are retained privately. Build and RAM placement passed. The consolidated host/browser campaign was reconciled with targeted reruns for SDK environment prerequisites, the newly supported Portuguese locale fixture and native-IP metadata fixture. Actual SDK NAT, UDP interface isolation and relay lifecycle checks also passed under Linux ASan/UBSan.
-
-One physical ESP and a real Tailnet PC exercised authenticated/negative API configuration, bidirectional multicast up to 1400 bytes, forbidden ingress/peers/groups/protocol, deduplication/quota, OFF state, simultaneous TCP transfer plus multicast/UI/metrics, a short resource/serial observation, persistence after reboot and three worker cycles. Configuration and recovery firmware were preserved. Detailed measurements stay internal. Two gateways, W5500 and a long soak are not validated by these results. Large-UDP Service Gateway returns fail on both baseline and candidate and remain a separate unresolved issue. The candidate is not a stable release; PR #59 remains draft.
-
+# Validation records
 
 3.0.30 candidate, not published (source `9f51909`; BIN 75a7d48f79ff119effdc0a5a6126df5f7d6fa366a7472d2d89f8fedcfdcf5665, ELF 8a5a3434969c4fe14800fc116a024ed7b5a8ce05b8677cb355e3d964f48df5c9, archived in ignored `build/development-3.0.30/9f51909`). Content: the restart banner after Ethernet and cellular uplink saves (not after a data-limit save), and the About source text `github.com/Mattboxx/RecoveryGateway`.
 

@@ -1,33 +1,14 @@
 # Feature implementation and validation matrix
 
-2026-12-03 active qualification: owner resumed. Current runtime/source/browser
-suite 178/178 PASS. Dev.4 physical large UDP and paired gateway multicast passed;
-the exact final-version image is not yet qualified. Unique host-route approval
-is available for the remaining AP-client/remote-subnet TCP test. Current
-measurements and remaining gates are maintained in the private continuation.
+Current extensions retain all requirements below. Optional multicast relay
+belongs to Network Gateway (`main/mesh_relay.c`, `docs/MULTICAST-RELAY.md`);
+TCP reply-interface handling is in `main/tailnet_tcp.c`. MicroLink supplies
+fragment link-headroom, separate collectors and upstream DERP choice corrections
+(`docs/UPSTREAM-0.1.43-REVIEW.md`). Non-identifying policy-denial counters separate
+invalid authority, ownership, local destination and rule refusals. Exact
+validation/provenance remains in ignored `build/nat-multicast/RESUME.md`.
 
-
-Pause checkpoint (2026-12-02): dev.4 link-headroom correction confirmed by actual
-SDK regression and physical large-UDP echo. Two real gateways passed synthetic
-multicast exchange, denial/OFF/loop checks with exact setting restoration.
-Accepted-subnet TCP end-to-end, current-image consolidated validation and final
-release qualification remain pending. A performance attempt failed before any
-measurement; no throughput claim. Detailed private handoff in NEXT-STEPS.
-
-
-Fragment-collector follow-up (2026-12-02): opposite-direction contention fixed in
-MicroLink; deterministic and concurrent host regressions plus ASan/UBSan passed.
-The lock fix alone did not resolve the hardware UDP timeout. A separate missing
-link-headroom defect is reproduced by actual SDK Ethernet output and corrected
-with PBUF_LINK; hardware confirmation is pending. Two gateways are now connected
-and backed up; B still needs its own Tailnet authorization.
-
-## NAT / multicast follow-up (2026-12-02)
-
-Accepted-subnet TCP tuple preservation: implemented; actual pinned SDK NAPT plus route-hook positive/negative tests passed. End-to-end two-gateway subnet qualification remains pending.
-
-Optional multicast: implemented, disabled by default, interface-bound, exact group/peer checks, bounded traffic/sockets/cache, persisted configuration and retry. Core, SDK UDP ingress, lifecycle stubs, browser, sanitizer and one-real-gateway/real-PC checks passed. Physical tests cover bidirectional payloads up to 1400 bytes, rejection cases, duplicate/flood limits, parallel routing, reboot persistence and task teardown. Two ESP gateways and W5500 hardware are separate pending gates. A large-UDP Service Gateway response failure was reproduced on both the previous stable and candidate; investigate separately, without treating multicast success as its validation. Draft PR #59, no stable release.
-
+# Feature implementation and validation matrix
 
 Recovery UI follow-up (F30 and automation): ntfy and Telegram expose command
 modes and MQTT has its own recovery permission. Legacy permissions are preserved

@@ -3612,6 +3612,10 @@ static esp_err_t tailscale_handler(httpd_req_t *req)
     ml_policy_status_t ts_runtime_policy;
     ml_policy_get_status(&ts_runtime_policy);
     cJSON_AddBoolToObject(runtime, "authority_ready", ts_runtime_policy.authority_ready);
+    cJSON *denials = cJSON_AddObjectToObject(runtime, "policy_denials");
+    static const char *reasons[] = {"malformed", "authority", "peer_source", "local_destination", "rule"};
+    for (unsigned i=0; i<5; i++) cJSON_AddNumberToObject(denials,reasons[i],ts_runtime_policy.rx_denied[i]);
+    cJSON_AddNumberToObject(denials,"tx_destination",ts_runtime_policy.tx_denied);
     /* Control plane unreachable, last policy still enforced (keep/bounded). */
     cJSON_AddBoolToObject(runtime, "control_stale", ts_runtime_policy.control_stale);
     cJSON_AddNumberToObject(runtime, "control_stale_ms", ts_runtime_policy.control_stale ? ts_runtime_policy.stale_ms : 0);

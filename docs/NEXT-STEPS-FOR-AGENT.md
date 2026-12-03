@@ -1,84 +1,19 @@
 # Maintainer continuation
 
-## Active: final 3.1.4 qualification (2026-12-03)
+## Current development: 3.1.4
 
-Owner resumed with completion/publication authority. Continue in the isolated
-`recoverygateway-multicast` worktree, branch `feat/nat-multicast-relay`, draft
-PR #59. Dev.4 exact images remain on both boards, with recovery slots protected.
-The current runtime/source/browser suite passed 178/178; full private evidence
-is in `build/validation-20261203-084141-639819`.
+Work in the isolated `recoverygateway-multicast` worktree on
+`feat/nat-multicast-relay`. Preserve existing recovery images and user settings.
+The active increment covers optional bounded multicast relay, accepted-subnet
+TCP tuple handling, fragment link-headroom and upstream DERP selection through
+v0.1.43. See `MULTICAST-RELAY.md` and `UPSTREAM-0.1.43-REVIEW.md` for behavior.
 
-The unique host route for gateway B is now owner-approved. Finish the real PC
-AP-client -> A -> accepted B subnet TCP test, with automatic PC Wi-Fi restore.
-Do not change networks or restart a board while stress/cleanup is still active.
-The first stress run's cleanup was interrupted by an intentional lab restart;
-it was recovered and must not be reported as a complete PASS. The clean repeat
-is ongoing. The earlier unmeasured timeout did not recur in single/two-stream
-repeats; diagnose evidence rather than introducing an unproved route fix.
+Exact source/image identities, actual validation results, laboratory cleanup
+and the next actionable step remain in the ignored maintainer checkpoint:
+`build/nat-multicast/RESUME.md`. Do not infer publication or qualification from
+a prospective changelog/version. Preserve the historical continuation below.
 
-Version/docs are being prepared for 3.1.4. After the remaining gates, commit,
-build clean, qualify the exact final image, package it with notices/checksums,
-publish the dependency commit before the parent gitlink, complete PR/CI and
-release/site/installer updates. No new public release has been created yet.
-Private precise state, approvals, backups and restoration: `build/nat-multicast/RESUME.md`.
-
-
-## Historical pause by owner (2026-12-02)
-
-Resume from the ignored detailed handoff `build/nat-multicast/PAUSE-20261202.md`.
-Worktree `recoverygateway-multicast`, branch `feat/nat-multicast-relay`; local HEAD
-`4c61f5ebdc1a2ff6850f84681158305234d8bbdd`, MicroLink
-`a06e0f4f6cc8f750ed914c9717b8c558426e2685`. Draft PR #59 remains unpublished
-beyond the earlier public source checkpoint. No release or Main merge.
-
-Exact dev.4 is installed on both boards; both recovery images are preserved.
-The actual-SDK headroom regression and physical large-UDP echo now pass. Two real
-ESP gateways exchanged exact synthetic multicast payloads in both directions;
-peer denial, OFF state and loop suppression passed. Colocated gateways are not
-qualification of Ethernet or two remote physical LANs.
-
-All temporary relay/WoL settings were restored. Temporary AP/routing lab fields
-were restored at pause without another reboot; verify/apply pending restart on
-resume. Do not erase NVS. A performance attempt failed before yielding a measured
-run; no speed result or routing-defect conclusion is justified. The real accepted-
-subnet TCP/reciprocal-route gate, full current-image validation, final stable
-build/qualification and publication remain pending.
-
-Preserve dirty `tools/test_candidate_ota.py` and `tools/test_device_session.py`:
-the OTA snapshot now ignores only a transient port-map refresh flag; ten host
-session tests pass and still detect actual port changes. Exact commands, private
-logs, checksum, backup and recovery instructions are in the ignored handoff.
-No new tests/builds were started after the owner's stop request.
-
-## Active: two-board qualification and UDP headroom (2026-12-02)
-
-Continue in `recoverygateway-multicast`, branch `feat/nat-multicast-relay`, draft
-PR #59. Both physical gateways are available and privately backed up. Board A
-runs exact dev.3 in its candidate slot; stable 3.1.3 remains protected. Board B is
-authenticated, runs 3.0.30 and has no Tailnet configured; owner setup was requested.
-Never clone A's node identity. Preserve B's existing settings and recovery image.
-
-The independent RX/TX lock fix passed host concurrency/sanitizers but did NOT fix
-the physical large-UDP timeout. A second defect is reproduced with the actual
-SDK Ethernet output: MicroLink rebuilt packets with PBUF_RAW, leaving no link-header
-headroom. The new actual-SDK regression fails before and passes after PBUF_LINK;
-IPv4/IPv6 and both fragment arrival orders are covered, with synthetic policy only.
-Dev.4 includes this bounded allocation change; build and physical confirmation are
-next. No filters/MTU/security expectations were weakened. Complete evidence,
-backups and exact commands stay in ignored `build/nat-multicast/RESUME.md`.
-
-After proving large UDP on A, install the same image on B in its inactive slot,
-then complete real two-gateway relay and accepted-subnet TCP/return-route tests.
-Keep hardware gates distinct from offline tests; no release until resolved.
-
-## Active — NAT and bounded multicast (2026-12-02)
-
-Use isolated worktree `recoverygateway-multicast`, branch `feat/nat-multicast-relay`, draft PR #59. Main is unchanged. Firmware source `ab4c55e62637`, candidate `3.1.4-dev.2`; later `4d53c55` fixes only a host fixture. MicroLink remains `a52f2af1c243` unchanged. The new relay is OFF after qualification and the previous stable slot is preserved.
-
-Implemented: accepted-subnet TCP NAPT correction, optional bounded relay, Network configuration, retry/resource admission and native-IP packet-info metadata. Actual SDK/core/lifecycle/UI and Linux sanitizer checks passed. Physical qualification used one ESP plus a real Tailnet PC peer, including bidirectional multicast, negative admission, flood drops, concurrent TCP transfer, persistence/reboot and repeated start/stop. This does not substitute for two-gateway or W5500 validation.
-
-Next: check the latest CI for PR #59; retain the exact tested image and its private manifest. Investigate the independently reproduced large-UDP Service Gateway return failure before a stable promotion. It also reproduces on the previous stable firmware; it is not the multicast payload limit. Keep the PR draft until remaining qualification is resolved. Exact evidence, hashes, device state, recovery and continuation commands: ignored `build/nat-multicast/RESUME.md`. Do not rebuild from the legacy dirty Documents checkout. No release or Main merge has been performed.
-
+# Maintainer continuation
 
 ## Active — 3.0.26-beta.2 tailnet reach (2026-11-18)
 
