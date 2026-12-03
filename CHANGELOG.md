@@ -21,7 +21,7 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
-- Expose non-identifying policy-denial counts in authenticated Tailnet runtime
+- Expose non-identifying policy-denial counts in authenticated full system
   diagnostics without relaxing authorization or retaining packet contents.
 - Keep replies to local TCP services on the tunnel that accepted the connection,
   while retaining LAN/AP listener access, explicit bindings and low-memory handling.

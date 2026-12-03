@@ -3612,10 +3612,6 @@ static esp_err_t tailscale_handler(httpd_req_t *req)
     ml_policy_status_t ts_runtime_policy;
     ml_policy_get_status(&ts_runtime_policy);
     cJSON_AddBoolToObject(runtime, "authority_ready", ts_runtime_policy.authority_ready);
-    cJSON *denials = cJSON_AddObjectToObject(runtime, "policy_denials");
-    static const char *reasons[] = {"malformed", "authority", "peer_source", "local_destination", "rule"};
-    for (unsigned i=0; i<5; i++) cJSON_AddNumberToObject(denials,reasons[i],ts_runtime_policy.rx_denied[i]);
-    cJSON_AddNumberToObject(denials,"tx_destination",ts_runtime_policy.tx_denied);
     /* Control plane unreachable, last policy still enforced (keep/bounded). */
     cJSON_AddBoolToObject(runtime, "control_stale", ts_runtime_policy.control_stale);
     cJSON_AddNumberToObject(runtime, "control_stale_ms", ts_runtime_policy.control_stale ? ts_runtime_policy.stale_ms : 0);
@@ -5089,6 +5085,14 @@ static esp_err_t system_diag_handler(httpd_req_t *req)
     cJSON_AddNumberToObject(limits, "sockets", CONFIG_LWIP_MAX_SOCKETS);
     cJSON_AddNumberToObject(limits, "active_tcp", CONFIG_LWIP_MAX_ACTIVE_TCP);
     cJSON_AddItemToObject(root, "network_limits", limits);
+    /* Keep optional policy diagnosis out of regular Tailnet-page polling. */
+    ml_policy_status_t diagnostic_policy;
+    ml_policy_get_status(&diagnostic_policy);
+    cJSON *denials = cJSON_AddObjectToObject(root, "tailnet_policy_denials");
+    static const char *reasons[] = {"malformed", "authority", "peer_source", "local_destination", "rule"};
+    for (unsigned i=0; i<5; i++) cJSON_AddNumberToObject(denials,reasons[i],diagnostic_policy.rx_denied[i]);
+    cJSON_AddNumberToObject(denials,"tx_destination",diagnostic_policy.tx_denied);
+
     {
         cJSON *c = cJSON_CreateObject();
         esp_chip_info_t ci;
