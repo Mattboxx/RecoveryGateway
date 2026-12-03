@@ -1,5 +1,22 @@
 # Feature implementation and validation matrix
 
+The active relay increment is generic UDP only: exact group/port preservation,
+no link-local forwarding or application-specific translation, lazy enabled-only
+PSRAM workspace, and versioned settings requiring review after migration.
+Log JSON uses strict UTF-8 handling without resizing the capture buffers.
+Exact continuation and measured validation are in ignored
+`build/nat-multicast/CURRENT.md` and `RESUME.md`.
+
+Current extensions retain all requirements below. Optional multicast relay
+belongs to Network Gateway (`main/mesh_relay.c`, `docs/MULTICAST-RELAY.md`);
+TCP reply-interface handling is in `main/tailnet_tcp.c`. MicroLink supplies
+fragment link-headroom, separate collectors and upstream DERP choice corrections
+(`docs/UPSTREAM-0.1.43-REVIEW.md`). Non-identifying policy-denial counters separate
+invalid authority, ownership, local destination and rule refusals. Exact
+validation/provenance remains in ignored `build/nat-multicast/RESUME.md`.
+
+# Feature implementation and validation matrix
+
 Recovery UI follow-up (F30 and automation): ntfy and Telegram expose command
 modes and MQTT has its own recovery permission. Legacy permissions are preserved
 until channel-specific settings are saved. Build, host and browser checks passed.

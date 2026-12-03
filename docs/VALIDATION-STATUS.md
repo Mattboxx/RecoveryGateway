@@ -1,5 +1,21 @@
 # Validation records
 
+The active relay increment is generic UDP only: exact group/port preservation,
+no link-local forwarding or application-specific translation, lazy enabled-only
+PSRAM workspace, and versioned settings requiring review after migration.
+Log JSON uses strict UTF-8 handling without resizing the capture buffers.
+Exact continuation and measured validation are in ignored
+`build/nat-multicast/CURRENT.md` and `RESUME.md`.
+
+## Current increment
+
+The source includes bounded multicast relay, accepted-subnet TCP tuple handling,
+fragment link-headroom and DERP selection updates. Exact image provenance and
+execution records are maintained privately in `build/nat-multicast/RESUME.md`.
+The historical records below retain their original scope and dates.
+
+# Validation records
+
 3.0.30 candidate, not published (source `9f51909`; BIN 75a7d48f79ff119effdc0a5a6126df5f7d6fa366a7472d2d89f8fedcfdcf5665, ELF 8a5a3434969c4fe14800fc116a024ed7b5a8ce05b8677cb355e3d964f48df5c9, archived in ignored `build/development-3.0.30/9f51909`). Content: the restart banner after Ethernet and cellular uplink saves (not after a data-limit save), and the About source text `github.com/Mattboxx/RecoveryGateway`.
 
 - **Offline:** clean build, image provenance and USB RAM placement PASS; `validate_all.py --build --browser` 165/168 PASS in one run, the other three (host crypto build, `first_boot`, `password_crypto`) failed only because the host Mbed TLS tree was not set and PASS when rerun against the pinned ESP-IDF 6.1 tree, as does `tailnet_sdk` with its lwIP; browser tests include the banner after both saves, no banner after a data-limit save, and the About text.

@@ -83,6 +83,12 @@ void   log_capture_clear_precrash(void);
  * both the heartbeat tail AND the actual panic output. */
 void log_capture_append_panic(const char *s, size_t len);
 
+
+/* Strict UTF-8 width (0 for invalid/incomplete sequences); bounded in-place
+ * preview sanitization. No ring resize or extra allocation is performed. */
+size_t log_capture_utf8_width(const char *text, size_t remaining);
+void log_capture_sanitize_utf8(char *text, size_t length);
+
 #ifdef __cplusplus
 }
 #endif

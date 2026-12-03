@@ -388,3 +388,7 @@ CONFIG_ML_MAX_PEERS=20
 # One map response (PSRAM): about 1.5-3 KB per peer in an official map.
 CONFIG_ML_JSON_BUFFER_SIZE_KB=768
 CONFIG_ML_H2_BUFFER_SIZE_KB=768
+
+# Multicast relay verifies destination/interface metadata and bounds receive queues.
+CONFIG_LWIP_NETBUF_RECVINFO=y
+CONFIG_LWIP_SO_RCVBUF=y

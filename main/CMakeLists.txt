@@ -67,6 +67,7 @@ if(CONFIG_TSR_DDNS)
 endif()
 idf_component_register(SRCS "main.c" ${_tsr_optional}
                             "ap_policy.c"
+                            "mesh_relay.c"
                             "log_capture.c"
                             "nvs_params.c"
                             "tailscale_manager.c"
@@ -115,6 +116,7 @@ idf_component_register(SRCS "main.c" ${_tsr_optional}
                             "forwarding_config.c"
                             "tailnet_forward.c"
                             "tailnet_input.c"
+                            "tailnet_tcp.c"
                             "perf_hooks.c"
                             "fast_chksum.c"
                             "fast_chksum_xtensa.S"
@@ -179,6 +181,9 @@ target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=ip_napt_forward")
 target_link_libraries(${COMPONENT_LIB} INTERFACE
     "-Wl,--wrap=ip4_input"
     "-Wl,--undefined=__wrap_ip4_input")
+target_link_libraries(${COMPONENT_LIB} INTERFACE
+    "-Wl,--wrap=tcp_input"
+    "-Wl,--undefined=__wrap_tcp_input")
 
 # Phase 1.9l: wrap ip4_route_src_hook to add CGNAT-→-WG routing and
 # the exit-node LAN-bypass + self-traffic fallback on top of the

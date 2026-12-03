@@ -2469,5 +2469,15 @@
  "SD card check failed": "Controllo della scheda SD non riuscito",
  "microSD: not checked": "microSD: non controllata",
  "microSD: no usable card": "microSD: nessuna scheda utilizzabile",
- "Coredump: unavailable": "Dump di memoria: non disponibile"
+ "Coredump: unavailable": "Dump di memoria: non disponibile",
+ "Multicast relay": "Relay multicast",
+ "Enable multicast relay": "Abilita relay multicast",
+ "Local interface": "Interfaccia locale",
+ "Tunnel UDP port": "Porta UDP del tunnel",
+ "Peer gateways": "Gateway remoti",
+ "Multicast groups": "Gruppi multicast",
+ "Sent to peer gateways": "Inviati ai gateway remoti",
+ "Received from peer gateways": "Ricevuti dai gateway remoti",
+ "Also bridge configured groups sharing a port on the local network": "Collega anche sulla rete locale i gruppi configurati che condividono una porta",
+ "Tailscale is required. The relay waits when the network or routing resources are unavailable.": "È necessario Tailscale. Il relay attende quando la rete o le risorse del routing non sono disponibili."
 }

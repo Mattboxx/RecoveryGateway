@@ -42,6 +42,7 @@
 #include "microlink.h"
 #include "tailscale_config.h"
 #include "tailnet_forward.h"
+#include "tailnet_tcp.h"
 #include "eth_uplink.h"
 #include "cell_uplink.h"
 #include "ping/ping_sock.h"
@@ -713,6 +714,10 @@ struct netif *__wrap_ip4_route_src_hook(const ip4_addr_t *src,
 static struct netif *route_src_hook(const ip4_addr_t *src, const ip4_addr_t *dest)
 {
     if (dest == NULL) return NULL;
+    /* Only the synchronous reply to the current tunnel TCP input. Do not
+     * send arbitrary locally originated control/DISCO sockets into routes. */
+    struct netif *reply = tailnet_tcp_reply_route(src, dest);
+    if (reply) return reply;
     uint32_t dst_hbo = lwip_ntohl(dest->addr);
     uint32_t src_hbo = (src != NULL) ? lwip_ntohl(src->addr) : 0;
 
@@ -1240,6 +1245,14 @@ static err_t napt_forward(struct pbuf *p, struct ip_hdr *iphdr, struct netif *in
         if (wg && outp == wg && ip_in_cgnat(dest_hbo) && proto == 6 /* IPPROTO_TCP */) {
             return ERR_OK;
         }
+
+        /* Adapted from And137/RecoveryGateway, GPL-3.0-only.
+         * Keep TCP reply tuples toward accepted peer subnets, as for a
+         * Tailnet peer address. Explicit Service Gateway mappings above
+         * retain their own NAPT. Exit-node /0 is never a subnet match. */
+        tailscale_accepted_route_t accepted;
+        if (wg && outp == wg && proto == 6 && tailscale_accept_routes &&
+            accepted_route_lookup(dest_hbo, &accepted)) return ERR_OK;
 
         /* SNAT advertised subnet routes (opt-in, tailscale --snat-subnet-routes
          * semantics, default OFF), and always SNAT exit-node egress. A packet

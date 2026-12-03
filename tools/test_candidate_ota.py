@@ -42,6 +42,10 @@ def snapshot(api):
              for path, keys in fields.items()}
     for path in ('/api/wol', '/api/portmap', '/api/dhcp/reservations', '/api/mac/denylist'):
         saved[path] = api(path)
+    # This is a queued runtime refresh flag, not stored port-map configuration.
+    # It can legitimately settle between the pre/post-update reads.
+    saved['/api/portmap'] = {key: value for key, value in saved['/api/portmap'].items()
+                            if key != 'refresh_pending'}
     rules = api('/api/tailnet-forward')['rules']
     config = ('name', 'enabled', 'protocol', 'listen_port', 'tailnet_destination',
               'destination_port', 'allowed_source_subnet')

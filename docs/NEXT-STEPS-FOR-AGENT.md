@@ -1,5 +1,27 @@
 # Maintainer continuation
 
+The active relay increment is generic UDP only: exact group/port preservation,
+no link-local forwarding or application-specific translation, lazy enabled-only
+PSRAM workspace, and versioned settings requiring review after migration.
+Log JSON uses strict UTF-8 handling without resizing the capture buffers.
+Exact continuation and measured validation are in ignored
+`build/nat-multicast/CURRENT.md` and `RESUME.md`.
+
+## Current development: 3.1.4
+
+Work in the isolated `recoverygateway-multicast` worktree on
+`feat/nat-multicast-relay`. Preserve existing recovery images and user settings.
+The active increment covers optional bounded multicast relay, accepted-subnet
+TCP tuple handling, fragment link-headroom and upstream DERP selection through
+v0.1.43. See `MULTICAST-RELAY.md` and `UPSTREAM-0.1.43-REVIEW.md` for behavior.
+
+Exact source/image identities, actual validation results, laboratory cleanup
+and the next actionable step remain in the ignored maintainer checkpoint:
+`build/nat-multicast/RESUME.md`. Do not infer publication or qualification from
+a prospective changelog/version. Preserve the historical continuation below.
+
+# Maintainer continuation
+
 ## Active — 3.0.26-beta.2 tailnet reach (2026-11-18)
 
 - Published 2026-11-18 as the pre-release `v3.0.26-beta.2` (source `e80270f`, MicroLink `719139e`; branches `feat/3026-20261118` pushed to both forks; 3.0.25 stays Latest). It includes the fix for "reason=peer-id": node IDs above 2^53 (`ml_json_id.c`).

@@ -50,6 +50,7 @@
 #include "lwip_route_hook.h"
 #include "acl.h"
 #include "sdlog.h"
+#include "mesh_relay.h"
 #include "net_diag.h"
 #include "wifi_networks.h"
 #include "wol.h"
@@ -3308,6 +3309,7 @@ static esp_err_t log_precrash_handler(httpd_req_t *req)
         if (buf) {
             size_t n = log_capture_read_precrash(buf, cap - 1);
             buf[n] = '\0';
+            log_capture_sanitize_utf8(buf, n);
             cJSON_AddStringToObject(root, "text", buf);
             free(buf);
         } else {
@@ -3443,6 +3445,18 @@ static esp_err_t log_raw_handler(httpd_req_t *req)
             char esc[8];
             int el = snprintf(esc, sizeof esc, "\\u%04x", c);
             LRH_EMIT(esc, el);
+        } else if (c >= 0x80) {
+            size_t width = log_capture_utf8_width(scratch + i, n_raw - i);
+            if (width) {
+                LRH_EMIT(scratch + i, width);
+                i += width - 1;
+            } else {
+                /* JSON represents a literal backslash plus xNN, preserving
+                 * the invalid byte for diagnosis without invalid UTF-8. */
+                char esc[8];
+                int el = snprintf(esc, sizeof esc, "\\\\x%02x", c);
+                LRH_EMIT(esc, el);
+            }
         } else {
             LRH_EMIT((const char *)&c, 1);
         }
@@ -3831,7 +3845,7 @@ static esp_err_t tailscale_save_handler(httpd_req_t *req)
         const cJSON *max_peers = cJSON_GetObjectItem(s, "max_peers");
         const cJSON *region = cJSON_GetObjectItem(s, "default_derp_region");
         const cJSON *threshold = cJSON_GetObjectItem(s, "netcheck_threshold_ms");
-        if ((routes && (!cJSON_IsString(routes) || strlen(routes->valuestring) > 400))
+        if ((routes && (!cJSON_IsString(routes) || !tailscale_validate_routes(routes->valuestring)))
             || (max_peers && (!cJSON_IsNumber(max_peers) || max_peers->valuedouble < 1
                 || max_peers->valuedouble > 64 || max_peers->valuedouble != max_peers->valueint))
             || (region && (!cJSON_IsNumber(region) || region->valuedouble < 0
@@ -3840,7 +3854,7 @@ static esp_err_t tailscale_save_handler(httpd_req_t *req)
                 || threshold->valuedouble > 5000 || threshold->valuedouble != threshold->valueint))) {
             cJSON_Delete(root);
             httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST,
-                                "invalid Tailscale settings: routes max 400 bytes, peers 1-64, DERP 0-65535, threshold 0-5000");
+                                "invalid Tailscale settings: routes need one IPv4/IPv6 CIDR per line (max 400 bytes); peers 1-64, DERP 0-65535, threshold 0-5000");
             return ESP_FAIL;
         }
         const cJSON *loss_mode = cJSON_GetObjectItem(s, "control_loss_mode");
@@ -4338,6 +4352,7 @@ static esp_err_t system_handler(httpd_req_t *req)
     if (log_buf) {
         size_t n = log_capture_read(log_buf, WEB_UI_LOG_SNAPSHOT_BYTES - 1);
         log_buf[n] = '\0';
+        log_capture_sanitize_utf8(log_buf, n);
         cJSON_AddStringToObject(root, "log_tail", log_buf);
         free(log_buf);
     }
@@ -5084,6 +5099,14 @@ static esp_err_t system_diag_handler(httpd_req_t *req)
     cJSON_AddNumberToObject(limits, "sockets", CONFIG_LWIP_MAX_SOCKETS);
     cJSON_AddNumberToObject(limits, "active_tcp", CONFIG_LWIP_MAX_ACTIVE_TCP);
     cJSON_AddItemToObject(root, "network_limits", limits);
+    /* Keep optional policy diagnosis out of regular Tailnet-page polling. */
+    ml_policy_status_t diagnostic_policy;
+    ml_policy_get_status(&diagnostic_policy);
+    cJSON *denials = cJSON_AddObjectToObject(root, "tailnet_policy_denials");
+    static const char *reasons[] = {"malformed", "authority", "peer_source", "local_destination", "rule"};
+    for (unsigned i=0; i<5; i++) cJSON_AddNumberToObject(denials,reasons[i],diagnostic_policy.rx_denied[i]);
+    cJSON_AddNumberToObject(denials,"tx_destination",diagnostic_policy.tx_denied);
+
     {
         cJSON *c = cJSON_CreateObject();
         esp_chip_info_t ci;
@@ -6747,6 +6770,7 @@ esp_err_t web_ui_init(void)
         ESP_LOGE(TAG, "First-boot setup API registration failed");
         if (first_boot_active()) admin_ready = false;
     }
+    if(mesh_relay_register_http(server)!=ESP_OK)ESP_LOGE(TAG,"Multicast relay API registration failed");
     if(homelab_ops_register_http(server)!=ESP_OK)ESP_LOGE(TAG,"Operational API registration failed");
     reg_uri(server, &uri_favicon);
     admin_ready &= reg_uri(server, &uri_status) == ESP_OK;

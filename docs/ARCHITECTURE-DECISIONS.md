@@ -612,3 +612,35 @@ task or timer. Status/Tailscale show pending authority separately if observed.
 Actual coordinator branch/request host tests (mock transport) and Linux
 sanitizers pass; real Tailscale/Headscale reconnect qualification of dev.7 is
 still required. This is not evidence of official-client policy parity.
+
+
+## Tunnel-originated local TCP return path (2026-12-03)
+
+Accepted peer subnets deliberately do not capture all locally originated sockets:
+control-plane connections and private DISCO endpoints must keep their physical
+uplink. This also leaves an otherwise valid TCP reply to a routed AP client with
+no tunnel route when the local service was reached at another interface address.
+
+A synchronous TCP/IP-thread reply hint routes the exact reverse of the current
+WireGuard TCP input, including its first SYN-ACK. It uses copied addresses on the
+wrapper stack, not a header pointer whose pbuf may already be freed. A nested call
+restores its previous scope. After SYN processing, a matching new SYN_RCVD PCB is
+pinned using its existing `netif_idx` byte for asynchronous writes. The shared
+listener is never modified: a low-memory accept callback may legally close or
+recreate it. LAN/AP accepts and explicit bindings stay unchanged.
+
+There is one TCP/IP-thread-scoped pointer (4 bytes on ESP32-S3), no new per-flow
+table, heap allocation, timer or socket. The connection fails rather than falling
+back to a physical interface if its tunnel index disappears. Authorization remains
+before TCP input. Actual-SDK regressions cover handshake/data, malformed headers,
+PCB allocation failure with listener close, physical-interface negatives and
+shared/explicit listeners. Hardware qualification is recorded separately.
+
+## DERP selection alignment through upstream v0.1.43 (2026-12-03)
+
+Adapt the first-pick, configured-default, home-eligibility and replacement
+announcement corrections from Csontikka/MicroLink `95bbcf81667c`. Preserve the
+existing five-second cancellable measurement, map/path/epoch-aware cache, TLS
+worker ownership and policy engine. Do not copy upstream's longer probe budget
+or replace the dependency wholesale. The default later-change threshold becomes
+10 ms plus one-third improvement; an explicitly persisted threshold is retained.

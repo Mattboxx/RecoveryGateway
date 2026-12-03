@@ -6,19 +6,53 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [3.1.4] - 2026-12-03
+
 ### Added
+
+- Optional bounded multicast relay between gateway LAN/AP networks through
+  the Tailnet, adapted from And137 with interface and destination validation.
+  Disabled by default; configure it under Network â†’ Multicast relay.
 
 - Web UI in Portuguese (Brazil), `main/i18n/pt.json`. Selected automatically
   for `pt-*` browsers and available in the language pickers. Product names and
   established technical terms (gateway, firewall, uplink, exit node, subnet
-  routes, auth key, …) are kept in English.
+  routes, auth key, â€¦) are kept in English.
+
+### Fixed
+
+- Reject malformed advertised route lists before saving or connecting, with a
+  clear one-CIDR-per-line error instead of repeated control-plane registration
+  failures. Existing valid IPv4/IPv6 routes and empty lists remain supported.
+- Keep log JSON valid when a ring boundary or captured bytes contain incomplete
+  or invalid UTF-8. Preserve valid characters and expose invalid raw bytes as
+  escaped text, without enlarging log buffers.
+- Preserve exact multicast groups and ports, block all link-local groups and
+  allocate packet/deduplication storage only while enabled. Previous relay
+  settings require review before using the version-2 wire format.
+- Expose non-identifying policy-denial counts in authenticated full system
+  diagnostics without relaxing authorization or retaining packet contents.
+- Keep replies to local TCP services on the tunnel that accepted the connection,
+  while retaining LAN/AP listener access, explicit bindings and low-memory handling.
+- Pick the closest usable DERP region on the first measurement, honor configured
+  defaults, and leave regions removed or marked Avoid/STUN-only. Later changes
+  use bounded hysteresis; existing stored settings are preserved. Adapted from
+  Csontikka v0.1.42/v0.1.43 while retaining this edition's probe/cache limits.
+- Leave room for the link header when rebuilding fragmented tunnel packets,
+  allowing larger UDP replies to reach LAN clients through the Service Gateway.
+- Keep receive and transmit fragment collection independent, without relaxing
+  current-policy or peer ownership checks.
+- Record missing native-IP ingress metadata used by UDP packet-info consumers.
+- Preserve TCP source tuples toward explicitly accepted peer subnet routes,
+  while retaining Service Gateway mappings and UDP/exit-node NAT behavior.
+
 
 ## [3.1.3] - 2026-11-28
 
 ### Fixed
 
 - Read-only diagnostics and console settings no longer attempt to mount a
-  microSD. Use **Check SD card** in System → Logging & SNMP to check or
+  microSD. Use **Check SD card** in System â†’ Logging & SNMP to check or
   retry the optional recorder.
 - Wait for the authenticated view before requesting console settings.
   Distinguish an unavailable core dump from a confirmed clean boot.
@@ -101,7 +135,7 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   button**, like the other settings that apply after a restart. Before, only
   a short note said to restart. The monthly data limit still applies at once
   and does not ask for a restart.
-- System → About shows the RecoveryGateway repository as the source (the
+- System â†’ About shows the RecoveryGateway repository as the source (the
   link already opened it; the text still showed the old name).
 
 ## [3.0.29] - 2026-11-19
@@ -111,19 +145,19 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - **A USB SIM stick on the same network as the home LAN** (for example a stick
   that always uses 192.168.1.x, like many home routers) no longer cuts the
   gateway off from the home devices. Before, traffic for the home network
-  could leave through the stick: device checks, LAN → Tailnet access and
+  could leave through the stick: device checks, LAN â†’ Tailnet access and
   subnet routing stopped working, and with the stick as the main uplink the
   home router's DNS could not be reached, so names did not resolve and
   Tailscale kept disconnecting and reconnecting. Home addresses now go through
   Wi-Fi or Ethernet; only the stick's own addresses (and its gateway while the
-  stick carries the Internet traffic) go to the stick. Diagnostics → Route
+  stick carries the Internet traffic) go to the stick. Diagnostics â†’ Route
   lookup shows the reason.
 - **With mobile data as the main uplink, name lookups use it too.** A DNS
   server of the home network (learned from Wi-Fi) is replaced by the stick's
   while the stick carries the Internet traffic, and comes back when Wi-Fi or
   Ethernet does. A DNS server you chose outside the home network (for example
   1.1.1.1) is kept.
-- System → About and the update page link the RecoveryGateway repository, and
+- System â†’ About and the update page link the RecoveryGateway repository, and
   the release-notes link is shown again for its releases.
 
 ## [3.0.28] - 2026-11-19
@@ -181,10 +215,10 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - **ACL rules with "cap:" sources** admit the devices that hold that
   capability.
 - **Two relays to other regions at once** for devices without a direct path.
-- **LAN → Tailnet: up to 5 allowed devices per rule**, and a guide for sharing
+- **LAN â†’ Tailnet: up to 5 allowed devices per rule**, and a guide for sharing
   one service with another network (docs/SERVICE-GATEWAY.md).
-- **Configuration profiles for every first-boot goal** (System → General):
-  two new ones (*LAN → Tailnet services*, *Home Assistant*), shown in the
+- **Configuration profiles for every first-boot goal** (System â†’ General):
+  two new ones (*LAN â†’ Tailnet services*, *Home Assistant*), shown in the
   setup's order, the goals chosen at first boot marked "chosen at setup",
   guided steps for everything added since 3.0, and the IoT profile also
   counts traffic per access point device. Profiles never open access, change
@@ -221,7 +255,7 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   relay regions, both without a direct path, are reachable at the same time
   (one extra relay before). Each extra relay opens only when needed and closes
   after a minute without traffic.
-- **LAN → Tailnet: up to 5 allowed devices per rule**
+- **LAN â†’ Tailnet: up to 5 allowed devices per rule**
   ("192.168.1.20, 192.168.1.30"), and a guide for sharing one service with
   another network through a gateway placed there (docs/SERVICE-GATEWAY.md).
 - **The pre-crash log shows date and time** for the lines of the crashed run
@@ -277,14 +311,14 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Changed
 
-- **LAN → Tailnet tab redesigned**: three steps explain a rule; each rule has a
-  "Stays open" choice (no time limit, 15 minutes … 7 days) applied with Save,
+- **LAN â†’ Tailnet tab redesigned**: three steps explain a rule; each rule has a
+  "Stays open" choice (no time limit, 15 minutes â€¦ 7 days) applied with Save,
   so an edited rule no longer silently stops forwarding after a timer was
   used; clearer field names; a plain address means one device.
 - Web sessions are bound to the address that logged in; the SNMP community is
   write-only.
 - The **Max peers** setting is gone: it no longer limited anything.
-- Health & resources moved to Diagnostics → Hardware; Telegram and ntfy
+- Health & resources moved to Diagnostics â†’ Hardware; Telegram and ntfy
   commands laid out the same way; every string translated.
 
 ### Notes of the 3.0.25 betas
@@ -318,7 +352,7 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 3.0.25-beta.24 adds to beta.23:
 
-- **LAN → Tailnet tab redesigned.** Three short steps explain what a rule
+- **LAN â†’ Tailnet tab redesigned.** Three short steps explain what a rule
   does. Each rule shows on one line whether it has a time limit and when it
   closes, with one choice: "Stays open: No time limit, 15 minutes, 1 hour,
   8 hours, 1 day or 7 days" (and optionally delete the rule when the time is
@@ -529,7 +563,7 @@ up to 16 KB over TCP, after microsoft.com answered with more than 4 KB).
   access point is refused from any other address (the owner's session stays
   valid). A new login is needed when a device changes network.
 - **Administration can be limited to the tailnet and the access point**
-  (System → Access, off by default). Connections to the gateway's other
+  (System â†’ Access, off by default). Connections to the gateway's other
   addresses (the LAN one) are closed. While the gateway is not connected to
   the tailnet the local network keeps access, so the owner cannot be locked
   out; the setting can only be turned on from a browser that keeps access.
@@ -539,7 +573,7 @@ up to 16 KB over TCP, after microsoft.com answered with more than 4 KB).
 
 ### Changed
 
-- **Health & resources moved to Diagnostics → Hardware**, next to memory and
+- **Health & resources moved to Diagnostics â†’ Hardware**, next to memory and
   partitions, with its own Refresh button.
 - **Telegram and ntfy commands laid out the same way**: notifications first,
   then a "Remote commands" section with a short explanation, the settings
@@ -556,7 +590,7 @@ up to 16 KB over TCP, after microsoft.com answered with more than 4 KB).
 
 ### Added
 
-- **Traffic per access-point device** (Network → Clients, off by default):
+- **Traffic per access-point device** (Network â†’ Clients, off by default):
   bytes each device sent and received through the gateway. While off the
   packet path only checks a flag and nothing is stored.
 - **Event when mobile data starts or stops carrying the Internet traffic**
@@ -587,7 +621,7 @@ up to 16 KB over TCP, after microsoft.com answered with more than 4 KB).
 
 ### Added
 
-- **Monthly mobile data limit** (Network → Cellular uplink). Counts mobile data
+- **Monthly mobile data limit** (Network â†’ Cellular uplink). Counts mobile data
   in both directions (PPP and USB network sticks), warns once at a chosen
   percentage and once at the limit (event history and notifications), and can
   stop using mobile data until the next month. The month can start on any day
@@ -672,7 +706,7 @@ up to 16 KB over TCP, after microsoft.com answered with more than 4 KB).
 
 ### Added
 
-- **Network → Gateway Wi-Fi** can switch the access point to an open network without a password, as first boot can, and close it again with a new password. Other AP edits never change the security mode.
+- **Network â†’ Gateway Wi-Fi** can switch the access point to an open network without a password, as first boot can, and close it again with a new password. Other AP edits never change the security mode.
 
 ### Fixed
 
@@ -759,7 +793,7 @@ up to 16 KB over TCP, after microsoft.com answered with more than 4 KB).
 - Run the TCP/IP thread on core 1, separate from the Wi-Fi task on core 0.
 - Place the two FreeRTOS queue operations used for packet hand-offs in IRAM.
 - Keep DHCP DNS available to setup and recovery AP clients under ESP-IDF 6.1.
-- Show current build information and concise author credits on System → About.
+- Show current build information and concise author credits on System â†’ About.
 - Preserve the GPLv3 and original upstream notices of the pinned Mattboxx MicroLink fork in firmware packages.
 
 ## [3.0.18-beta.3] - 2026-11-11
@@ -810,7 +844,7 @@ up to 16 KB over TCP, after microsoft.com answered with more than 4 KB).
 
 - The mobile page stays in place while the menu or settings search is open.
 
-## [3.0.14-beta.4] — 2026-11-09 (pre-release)
+## [3.0.14-beta.4] â€” 2026-11-09 (pre-release)
 
 ### Fixed
 - Phones: with the side menu open, the page underneath kept scrolling and
@@ -827,7 +861,7 @@ up to 16 KB over TCP, after microsoft.com answered with more than 4 KB).
   MagicDNS, Telegram user id help, update progress and support choices);
   the MagicDNS status line is now built from translatable pieces.
 
-## [3.0.14-beta.3] — 2026-11-09 (pre-release)
+## [3.0.14-beta.3] â€” 2026-11-09 (pre-release)
 
 ### Added
 - Settings search: the magnifier in the top bar, Ctrl+K or "/" opens it.
@@ -839,7 +873,7 @@ up to 16 KB over TCP, after microsoft.com answered with more than 4 KB).
   shown when chosen. The list is read from the page only when the search
   opens, so page loading is unchanged.
 
-## [3.0.14-beta.2] — 2026-11-09 (pre-release)
+## [3.0.14-beta.2] â€” 2026-11-09 (pre-release)
 
 ### Changed
 - The Web UI loads as fast as 3.0.13: no staggered card entrance and no
@@ -854,7 +888,7 @@ up to 16 KB over TCP, after microsoft.com answered with more than 4 KB).
 - After swiping the section bar, the page could be dragged sideways past
   its edges; the page no longer scrolls sideways and cannot be pinch-zoomed.
 
-## [3.0.14-beta.1] — 2026-11-09 (pre-release)
+## [3.0.14-beta.1] â€” 2026-11-09 (pre-release)
 
 ### Added
 - MagicDNS: the gateway answers its own tailnet name as well as its peers'.
@@ -877,7 +911,7 @@ up to 16 KB over TCP, after microsoft.com answered with more than 4 KB).
 - Top bar: when sections do not fit, a chip next to them shows how many are
   hidden and scrolls to them; on phones it is a full-size touch target.
 
-## [3.0.13] — 2026-11-08
+## [3.0.13] â€” 2026-11-08
 
 ### Changed
 
@@ -892,7 +926,7 @@ up to 16 KB over TCP, after microsoft.com answered with more than 4 KB).
   TLS handshake every poll (about 2 % of a core at 15 s) is gone. The poll
   interval is now the wait after an error or while commands are paused.
 
-## [3.0.12] — 2026-11-08
+## [3.0.12] â€” 2026-11-08
 
 ### Added
 
@@ -959,7 +993,7 @@ up to 16 KB over TCP, after microsoft.com answered with more than 4 KB).
   brownouts; with two or more in the last ten boots it shows "Multiple brownout
   resets detected. Check power supply and USB cable."
 
-## [3.0.11] — 2026-11-08
+## [3.0.11] â€” 2026-11-08
 
 3.0.9 and 3.0.10 were not published; their changes are part of this release.
 
@@ -978,7 +1012,7 @@ up to 16 KB over TCP, after microsoft.com answered with more than 4 KB).
   agreement, against 14.6 ms with the faster squaring alone. Handshake work
   runs in the task that decrypts
   incoming packets, so packets arriving during a handshake wait less.
-  `/api/system/diag` → `crypto_asm` reports the last and longest X25519
+  `/api/system/diag` â†’ `crypto_asm` reports the last and longest X25519
   duration (`x25519_us_last`, `x25519_us_max`).
 - Adding peers no longer stalls the data path: the static key agreement
   with each peer (one X25519, about 15 ms measured on the board) was computed
@@ -990,7 +1024,7 @@ up to 16 KB over TCP, after microsoft.com answered with more than 4 KB).
   so relayed packets could wait behind them under load. They rest 10 ms
   after 40 ms of continuous work so the web interface stays responsive.
 
-## [3.0.8] — 2026-11-07
+## [3.0.8] â€” 2026-11-07
 
 ### Changed
 
@@ -998,7 +1032,7 @@ up to 16 KB over TCP, after microsoft.com answered with more than 4 KB).
   words per instruction into its 40-bit accumulator. As before, the gateway
   compares it with lwIP's own function on the device before first use and
   falls back to the scalar assembly loop, then to lwIP, if a result differs;
-  `/api/system/diag` → `fast_checksum.impl` says which one runs. Measured on
+  `/api/system/diag` â†’ `fast_checksum.impl` says which one runs. Measured on
   the board: 365 cycles for 1,400 bytes, against 2,264 for lwIP and 1,633 for
   the 3.0.7 loop.
 - The Status page follows what is switched on: the main cards (uplink,
@@ -1012,7 +1046,7 @@ up to 16 KB over TCP, after microsoft.com answered with more than 4 KB).
   password, saved devices without monitoring, checks without any alert
   channel, an available update. Problems stay until solved; tips can be
   hidden for a week. Goals already configured move to the end, marked.
-- Diagnostics → Hardware shows a "Connection & security" section: assembly
+- Diagnostics â†’ Hardware shows a "Connection & security" section: assembly
   self-tests and checksum cycles, TLS distrust counters, DNS relay stray
   answers, control-plane losses, the last reconnect with its stages, DERP
   reconnects and dropped packets.
@@ -1029,7 +1063,7 @@ up to 16 KB over TCP, after microsoft.com answered with more than 4 KB).
   dashboard only after the gateway confirms the session; no data was shown,
   since every API already required the sign-in.
 
-## [3.0.7] — 2026-11-07
+## [3.0.7] â€” 2026-11-07
 
 Stable release. It includes every change of the 3.0.7 pre-releases listed
 below and the following.
@@ -1069,7 +1103,7 @@ below and the following.
   zero-overhead iteration) instead of lwIP's one-word loop. The result is
   identical: before first use the gateway compares it with lwIP's own
   function on random data, every alignment and split buffers, and keeps
-  lwIP's function if anything differs. `/api/system/diag` → `fast_checksum`
+  lwIP's function if anything differs. `/api/system/diag` â†’ `fast_checksum`
   reports the outcome and the cycles both take for 1,400 bytes: 1,633
   against 2,260 on the board (28 % fewer).
 - The exit-node DNS service (PeerAPI DNS-over-HTTP for devices using this
@@ -1083,7 +1117,7 @@ below and the following.
   resolver is asked again after 0.6 s instead of failing over to TCP (which
   many home routers do not serve).
 - Each control-plane reconnect after a loss logs one warning with how long
-  each stage took, and `/api/operations` → `tailnet_reconnects` reports
+  each stage took, and `/api/operations` â†’ `tailnet_reconnects` reports
   `last_reconnect_ms` and `last_reconnect_stages`.
 - `/api/system/diag` reports each task's run time (`tasks[].runtime_us`,
   `tasks_runtime_total_us`) and what the exit-node DNS service used at start
@@ -1095,7 +1129,7 @@ below and the following.
 - Encrypting and decrypting tunnel packets no longer zeroes buffers that are
   overwritten anyway.
 
-## [3.0.7-beta.8] — 2026-11-04 (pre-release)
+## [3.0.7-beta.8] â€” 2026-11-04 (pre-release)
 
 ### Security
 
@@ -1107,18 +1141,18 @@ below and the following.
   so someone able to intercept the board's traffic could present a valid
   certificate for any name. This is the firmware's counterpart of Tailscale
   bulletin TS-2026-013. WireGuard traffic between peers was never affected.
-  `/api/system/diag` → `tls_distrust.refused_chains` counts refused attempts.
+  `/api/system/diag` â†’ `tls_distrust.refused_chains` counts refused attempts.
   Not covered: enterprise (EAP) Wi-Fi server validation with the built-in
   certificate store.
 - The October 2026 "Tailworm" findings (Tailscale SSH, Serve/Funnel, app
   connector, Headscale) do not apply: the firmware has none of those features
   and uses its own DERP client.
 
-## [3.0.7-beta.7] — 2026-11-03 (pre-release)
+## [3.0.7-beta.7] â€” 2026-11-03 (pre-release)
 
 ### Fixed
 
-- Traffic over the Tailnet stopped for 30–115 s whenever the control-plane
+- Traffic over the Tailnet stopped for 30â€“115 s whenever the control-plane
   connection dropped (for example the coordination server closing the
   long-poll), even though Wi-Fi, DERP and the WireGuard tunnels were still
   up. Like the official Tailscale client, the gateway now keeps enforcing the
@@ -1128,7 +1162,7 @@ below and the following.
 
 ### Added
 
-- Tailscale → "Advanced: control-plane outage" selects what happens while the
+- Tailscale â†’ "Advanced: control-plane outage" selects what happens while the
   coordination server is unreachable: keep the last policy (default, like the
   official client), keep it for a limited time (1 minute to 24 hours), or
   block traffic immediately (strict, the previous behaviour). It applies
@@ -1142,7 +1176,7 @@ below and the following.
   limited time ends or the relay is lost too, the usual "Tailnet connection
   lost" event follows.
 
-## [3.0.7-beta.6] — 2026-11-03 (pre-release)
+## [3.0.7-beta.6] â€” 2026-11-03 (pre-release)
 
 ### Changed
 
@@ -1155,7 +1189,7 @@ below and the following.
   steps are informational again. They had filled the warning log within
   about 100 s and pushed out the warnings explaining a disconnection.
 
-## [3.0.7-beta.5] — 2026-11-02 (pre-release)
+## [3.0.7-beta.5] â€” 2026-11-02 (pre-release)
 
 ### Fixed
 
@@ -1172,12 +1206,12 @@ below and the following.
   - "Tailnet connected after N failed attempts (last: registration failed)",
     or the other failed step.
 - Notifications recognise both the plain and the detailed texts.
-- `/api/operations` → `tailnet_reconnects`: per-cause counters since boot,
+- `/api/operations` â†’ `tailnet_reconnects`: per-cause counters since boot,
   plus the last loss and the last failed attempt.
 - A control-plane netmap that cannot be parsed is reported with its error
   offset, size and HTTP/2 frame details.
 
-## [3.0.7-beta.4] — 2026-11-02 (pre-release)
+## [3.0.7-beta.4] â€” 2026-11-02 (pre-release)
 
 ### Changed
 
@@ -1202,7 +1236,7 @@ below and the following.
   before, which keeps queueing delay short.
 
 Measured on one ESP32-S3 N16R8 reference gateway against 3.0.6 in the same
-session (Wi-Fi uplink at about −53 dBm, LAN client to a Tailnet peer through
+session (Wi-Fi uplink at about âˆ’53 dBm, LAN client to a Tailnet peer through
 the gateway, medians; measured on the same code before the web UI backlog
 change below):
 
@@ -1223,7 +1257,7 @@ change below):
 
 ### Fixed
 
-- Under sustained upload a TCP flow could stall for 8–12 s or time out: full
+- Under sustained upload a TCP flow could stall for 8â€“12 s or time out: full
   network queues dropped the returning acknowledgements. Tunnel pings were
   lost the same way.
 - In a burst of parallel web UI requests some were reset or waited more than
@@ -1244,7 +1278,7 @@ change below):
   overload, refused by the input queue, Wi-Fi transmit, WireGuard
   transmit/receive queues and packets missing before decryption.
 
-## [3.0.6] — 2026-10-29
+## [3.0.6] â€” 2026-10-29
 
 ### Fixed
 
@@ -1257,7 +1291,7 @@ change below):
 - Upload progress distinguishes bytes sent from device verification. Lost
   responses are not treated as proof of a failed install or silently retried.
 
-## [3.0.5] — 2026-10-29
+## [3.0.5] â€” 2026-10-29
 
 ### Added
 
@@ -1267,7 +1301,7 @@ change below):
   state supports catch-up when Home Assistant starts later. Software restarts
   and Wi-Fi/MQTT reconnections do not generate a possible-blackout event.
 
-## [3.0.4] — 2026-10-29
+## [3.0.4] â€” 2026-10-29
 
 ### Fixed
 
@@ -1275,14 +1309,14 @@ change below):
   instead of a numeric reason. Selected power-on notifications add
   `(possible blackout)`; software restarts and faults never receive that label.
 
-## [3.0.3] — 2026-10-29
+## [3.0.3] â€” 2026-10-29
 
 ### Added
 
 - Separate power-on (blackout recovery) and other-restart notification choices
   for Telegram, email and ntfy. First power-up/cable reconnection can also
   produce a power-on reset; crash and watchdog events remain distinct.
-- Configurable Telegram/email connectivity warning delay (15–3600 seconds,
+- Configurable Telegram/email connectivity warning delay (15â€“3600 seconds,
   default 60), independent of startup notifications.
 - Notification failures include bounded, credential-free memory and retry
   diagnostics using existing logs, preserving log buffer sizes and allocation.
@@ -1303,7 +1337,7 @@ change below):
   stale responses and prevents concurrent saves of the same channel. The
   Automation Refresh button also refreshes these notification cards.
 
-## [3.0.2] — 2026-10-25
+## [3.0.2] â€” 2026-10-25
 
 A reliability fix, no new features. Settings and the partition layout are
 preserved; going back to 3.0.1 keeps them too. Includes the fixes of the
@@ -1349,14 +1383,14 @@ settings pages.
   code for those records). No physical NVS fault or power cut was injected
   on the board.
 
-## [3.0.1] — 2026-10-25
+## [3.0.1] â€” 2026-10-25
 
 Previously available as 3.0.1-beta.1. New optional services stay off until
 configured. Existing 3.x settings and the partition layout are preserved.
 
 ### Added
 
-- **Dynamic DNS** back in the image (Network → Internet): DuckDNS, Cloudflare
+- **Dynamic DNS** back in the image (Network â†’ Internet): DuckDNS, Cloudflare
   or any HTTPS update URL. Cloudflare learns the public address from its own
   trace endpoint when Tailscale has not seen it. Off until a provider is
   chosen ([guide](docs/DDNS.md)).
@@ -1393,7 +1427,7 @@ configured. Existing 3.x settings and the partition layout are preserved.
 - Phones: the bar with the page groups no longer covers the top of the page
   while scrolling; focused fields and opened links stop below the header.
 
-## [3.0.0] — 2026-10-25
+## [3.0.0] â€” 2026-10-25
 
 Stable platform release: 8 MB partition table for ESP32-S3 N8R8 and N16R8,
 one firmware image with every language and Ethernet, optional cellular
@@ -1405,7 +1439,7 @@ the Firmware update card. Pre-releases: 3.0.0-beta.1 and 3.0.0-beta.2
 (2.0.4-beta.3 was cancelled before publication and continued here).
 
 **Supported boards:** ESP32-S3 with 8 MB octal PSRAM and at least 8 MB of
-quad flash — N8R8 and N16R8 modules and boards (for example
+quad flash â€” N8R8 and N16R8 modules and boards (for example
 ESP32-S3-DevKitC-1 N8R8/N16R8, ESP32-S3-WROOM-1/1U N8R8/N16R8). Tested on
 N16R8. Not supported: 4 MB flash (stay on 2.x), 2 MB quad PSRAM (R2), no
 PSRAM, octal-flash modules (WROOM-2, N16R16V, N32R8V) and other ESP32 chips
@@ -1421,12 +1455,12 @@ PSRAM, octal-flash modules (WROOM-2, N16R16V, N32R8V) and other ESP32 chips
   (OFF until configured), on a new 8 MB layout with 3.5 MB update slots.
 - **Cellular uplink (experimental):** UART modem with a SIM, primary or
   failover, write-only SIM PIN and APN password ([guide](docs/CELLULAR.md)).
-- **Event history** (Tools → History): starts, crashes, updates, uplink and
+- **Event history** (Tools â†’ History): starts, crashes, updates, uplink and
   tailnet changes, failed admin logins, settings copies, kept in the new
   storage area of the flash.
 - **Trends** on Status: internal and PSRAM memory, uplink traffic, Wi-Fi
   signal, CPU and online peers; 6 hours in detail, about 45 days in summary.
-- **Settings copies** (System → Settings copies): up to three copies of all
+- **Settings copies** (System â†’ Settings copies): up to three copies of all
   settings, by hand or before each update, restored at the next start;
   never downloadable, erased by a factory reset.
 - **Tailnet names for local devices** (Tailscale page): devices on the
@@ -1445,8 +1479,8 @@ PSRAM, octal-flash modules (WROOM-2, N16R16V, N32R8V) and other ESP32 chips
   one-click switch.
 - Actions that need a password session (migration, restoring or deleting a
   settings copy, factory reset, new tailnet identity) say up front that the
-  **web UI lock** must be on — *Require the admin password* in System →
-  Access — instead of failing with a bare error.
+  **web UI lock** must be on â€” *Require the admin password* in System â†’
+  Access â€” instead of failing with a bare error.
 
 ### Changed
 
@@ -1475,12 +1509,12 @@ PSRAM, octal-flash modules (WROOM-2, N16R16V, N32R8V) and other ESP32 chips
 - Automated offline campaign (unit, integration and browser tests, firmware
   build) on the release source.
 - On an N16R8 test board: USB update keeping settings; real network
-  migration 2.x → 2.1.0 bridge → 3.0.0-beta.1 from the GitHub releases, keeping
+  migration 2.x â†’ 2.1.0 bridge â†’ 3.0.0-beta.1 from the GitHub releases, keeping
   settings and the tailnet identity; event history, trends, settings copies,
   tailnet names with real peers and the LAN DNS listener, SNMP v2c, the
   throughput test; a 20-minute run with every option on at once (history,
   trends, tailnet names, SNMP, notifications, HTTP, DNS and SNMP load):
-  no errors or restarts, about 44–47 KB of free internal RAM.
+  no errors or restarts, about 44â€“47 KB of free internal RAM.
 - Email on the board: TLS (port 465) and STARTTLS (587) to a real provider
   with certificate checks, up to the sign-in step; servers with a wrong or
   self-signed certificate are refused. SNMP v2c answered with the configured
@@ -1495,14 +1529,14 @@ PSRAM, octal-flash modules (WROOM-2, N16R16V, N32R8V) and other ESP32 chips
   512 KB buffer, and `tools/check_release_list.py` warns before the list
   outgrows the 2.x updaters already in the field.
 - Factory reset said *triggered* even when the gateway refused it.
-- System → Maintenance: the *Running* version sat mid-row and the
+- System â†’ Maintenance: the *Running* version sat mid-row and the
   automatic-install settings were clipped by their left border.
 - MQTT and ntfy stopped connecting with no explanation when the resource
   admission guard was on: at the normal ~17 KB of free internal RAM the old
   default threshold paused all optional work. The Health & resources card now
   warns while the guard is pausing work, the MQTT badge reads *Paused by the
   resource guard* and the ntfy test says the same.
-- *Check now* answered `ESP_ERR_INVALID_STATE — refresh before another
+- *Check now* answered `ESP_ERR_INVALID_STATE â€” refresh before another
   action`. Refusals now say why (another check running, the same device
   checked less than a minute ago, or the resource guard) and the page keeps
   working.
@@ -1510,11 +1544,11 @@ PSRAM, octal-flash modules (WROOM-2, N16R16V, N32R8V) and other ESP32 chips
   now shows the active profile, or *No profile applied*.
 - Network: the *Device-wide network* card touched the *Uplink networks* card.
 
-## [2.1.0] — 2026-10-25 (migration bridge for 2.x)
+## [2.1.0] â€” 2026-10-25 (migration bridge for 2.x)
 
 A 2.x update whose only job is to move a gateway to the 3.0 flash layout
 over the network. Installed by the 2.x GitHub updater like any update; then
-System → Maintenance → *Move to the 3.0 flash layout* (needs the web UI
+System â†’ Maintenance â†’ *Move to the 3.0 flash layout* (needs the web UI
 lock and a signed-in session) downloads 3.0 from GitHub, verifies it,
 writes it next to the running firmware, rewrites the boot loader and
 partition table and restarts into 3.0. Settings and the tailnet identity are
@@ -1522,7 +1556,7 @@ kept; a 3.0 that does not start returns to 2.1.0. English only, no Ethernet
 or cellular driver. Tested end to end on an N16R8 from the real GitHub
 release ([guide](docs/MIGRATION-3.0.md)).
 
-## [2.0.4] — beta 2, 2026-10-24
+## [2.0.4] â€” beta 2, 2026-10-24
 
 ### Improved
 
@@ -1545,7 +1579,7 @@ release ([guide](docs/MIGRATION-3.0.md)).
 - Devices & Recovery: *Check now* and *Recover with WoL* show the result live.
   While a job runs the page re-reads its state every 2 s, updates only the
   device badge and job line (unsaved edits stay), and stops when the job ends.
-  Badges read *Reachable · 12 ms*, *Not reachable*, *Checking the service…*.
+  Badges read *Reachable Â· 12 ms*, *Not reachable*, *Checking the serviceâ€¦*.
 - Devices & Recovery: every field explains what it is for and shows an
   example while empty; optional ports are empty instead of 0.
 - The `.local` name is easier to change: *Change* next to *Name on this
@@ -1555,7 +1589,7 @@ release ([guide](docs/MIGRATION-3.0.md)).
 - Status refresh pauses while the browser tab is hidden and catches up at once
   when you return, instead of waiting up to 30 s.
 
-## [2.0.3] — 2026-10-24 (beta)
+## [2.0.3] â€” 2026-10-24 (beta)
 
 ### Improved
 
@@ -1572,15 +1606,15 @@ release ([guide](docs/MIGRATION-3.0.md)).
 - Firewall in simple mode shows a summary of active rules instead of an empty page.
 - Network: the hostname hint describes the actual behaviour (DHCP name and
   `name.local`; empty uses the board's own name, shown in the field) and the
-  TTL override moved to the advanced settings; the LAN → Tailnet card is named
-  *LAN → Tailnet service gateway*.
+  TTL override moved to the advanced settings; the LAN â†’ Tailnet card is named
+  *LAN â†’ Tailnet service gateway*.
 - Long values in status rows wrap at natural points instead of mid-word on phones.
 - No guide opens by itself at sign-in any more: the roles chosen during setup
   are highlighted in *What do you want to do?*. The exposure acknowledgement
   of a guide is asked once per browser; new service rules still start disabled.
 - New strings translated into Italian, Spanish and Simplified Chinese.
 
-## [2.0.2] — 2026-10-23
+## [2.0.2] â€” 2026-10-23
 
 ### Fixed
 
@@ -1604,7 +1638,7 @@ release ([guide](docs/MIGRATION-3.0.md)).
 - Existing settings, app identity, partition layout and update verification.
 - English-only Web UI in the experimental W5500 image; WiFi translations stay.
 
-## [2.0.1] — 2026-10-23
+## [2.0.1] â€” 2026-10-23
 
 ### Fixed
 
@@ -1638,17 +1672,17 @@ release ([guide](docs/MIGRATION-3.0.md)).
   the application partition with the new name responder. The WiFi image keeps
   the Italian, Spanish and Chinese translations.
 
-## [2.0.0] — 2026-10-23
+## [2.0.0] â€” 2026-10-23
 
 ### Added
 
-- ESP32 Tailnet Gateway — Mattboxx Edition identity, black/green artwork,
+- ESP32 Tailnet Gateway â€” Mattboxx Edition identity, black/green artwork,
   documentation website and three installation paths: browser, Easy Install
   for Windows/macOS/Linux, and advanced firmware downloads.
 - Physically paired first-boot wizard for an unconfigured ESP32-S3, with
   sealed setup requests, a user-created admin password and guided WiFi,
   Tailnet and role configuration. Existing installations retain their settings.
-- Selective LAN → Tailnet destination tests, timed rules, Service Watch,
+- Selective LAN â†’ Tailnet destination tests, timed rules, Service Watch,
   rule guides, counters and sanitized rule transfer, separate from AP forwarding.
 - Device registry and bounded Smart Recovery, layered health checks,
   connectivity guidance, configuration profiles and local diagnostic export.
@@ -1680,7 +1714,7 @@ release ([guide](docs/MIGRATION-3.0.md)).
 
 ## Development history incorporated into 2.0.0
 
-### 0.1.38-Mattboxx-1.14-dev.8 — local stability correction, not released
+### 0.1.38-Mattboxx-1.14-dev.8 â€” local stability correction, not released
 
 - Move the optional SNMP task stack to PSRAM on supported builds, with matching
   SDK teardown, so a fragmented internal heap need not allocate its 4 KiB stack.
@@ -1690,7 +1724,7 @@ release ([guide](docs/MIGRATION-3.0.md)).
 - Preserve the stable OTA slot with explicit LAN-bound test transport and
   pinned-version/image/layout guards. No policy or authentication relaxation.
 
-### 0.1.38-Mattboxx-1.14-dev.7 — local correction candidate, not released
+### 0.1.38-Mattboxx-1.14-dev.7 â€” local correction candidate, not released
 
 - Request a fresh peer map when the streaming coordinator starts without
   current policy authority. Retry incomplete initial registration instead of
@@ -1704,9 +1738,9 @@ release ([guide](docs/MIGRATION-3.0.md)).
   exact echo validation, honest interrupted-soak analysis, private no-reset
   capture, isolated Linux sanitizer runner and hidden password prompt.
 
-### 0.1.38-Mattboxx-1.14-dev.6 — ESP32 Tailnet Gateway, local candidate
+### 0.1.38-Mattboxx-1.14-dev.6 â€” ESP32 Tailnet Gateway, local candidate
 
-- Rename the product to **ESP32 Tailnet Gateway — Mattboxx Edition** (formerly
+- Rename the product to **ESP32 Tailnet Gateway â€” Mattboxx Edition** (formerly
   ESP32 Homelab Gateway) with a new original logo, banner, diagrams and README.
   NVS namespace, app identity (`esp32_tsr`) and updater identity are unchanged.
 - Service Gateway: per-rule destination test, Service watch, evidence-aware
@@ -1731,7 +1765,7 @@ release ([guide](docs/MIGRATION-3.0.md)).
   Tailnet policy (hosted-control deltas were rejected and tunnel data blocked);
   login/logout now refuse cross-site requests.
 
-### 0.1.38-Mattboxx-1.14-dev.5 — bounded fragments and health, local/unqualified
+### 0.1.38-Mattboxx-1.14-dev.5 â€” bounded fragments and health, local/unqualified
 
 - Reassemble a bounded IPv4/IPv6 tunnel-ingress subset before original-address
   policy/NAT checks. Require current key, source ownership and policy generation;
@@ -1746,7 +1780,7 @@ release ([guide](docs/MIGRATION-3.0.md)).
   expose evidence/guidance, sanitized export, HA sensors and optional ntfy alerts.
   No default public target, application-health promise or automatic reset.
 
-### 0.1.38-Mattboxx-1.14-dev.4 — operational integration, local/unqualified
+### 0.1.38-Mattboxx-1.14-dev.4 â€” operational integration, local/unqualified
 
 - Add bounded related ICMP error handling and IPv6 option/atomic-fragment
   decoding; retain current key/ownership/return-flow authorization. Non-atomic
@@ -1756,7 +1790,7 @@ release ([guide](docs/MIGRATION-3.0.md)).
   TCP host/service recovery worker, IPv4 DNS/cache and local/Tailnet scopes.
 - Add opt-in monitoring/resource admission, socket counts and policy-authority
   diagnostics. Optional jobs remain independent of routing and MQTT/ntfy.
-- Add persisted LAN→Tailnet exposure leases with monotonic/clock/restart guards,
+- Add persisted LANâ†’Tailnet exposure leases with monotonic/clock/restart guards,
   changed-rule denial, explicit renewal/permanent action and retained closed
   records. Automatic deletion is not implemented in this increment.
 - Integrate Devices & Recovery UI, Network lease controls, MQTT/HA state and
@@ -1766,7 +1800,7 @@ release ([guide](docs/MIGRATION-3.0.md)).
   synthetic-browser tests. Final consolidated/hardware validation is pending;
   this entry is not a completed-roadmap or stable-release claim.
 
-### 0.1.38-Mattboxx-1.14-dev.3 — bounded peer convergence, local candidate only
+### 0.1.38-Mattboxx-1.14-dev.3 â€” bounded peer convergence, local candidate only
 
 - Fix valid replacement at the 16-peer limit: remove revoked identities in the
   private policy candidate before upserts; reconcile the owning WG task before
@@ -1785,7 +1819,7 @@ release ([guide](docs/MIGRATION-3.0.md)).
   offline tests are not a physical soak or a policy-compliance claim.
 - No push, flash, release, new firmware-facing feature or stable promotion.
 
-### 0.1.38-Mattboxx-1.14-dev.2 — bounded Tailnet authorization, local candidate only
+### 0.1.38-Mattboxx-1.14-dev.2 â€” bounded Tailnet authorization, local candidate only
 
 - Confirm and address missing per-port/protocol MapResponse enforcement in the
   pinned MicroLink receive path. Separate peer cryptographic/source ownership,
@@ -1800,11 +1834,11 @@ release ([guide](docs/MIGRATION-3.0.md)).
   claim of full Tailscale policy compliance or hardware qualification.
 - No new user-facing feature, automatic policy bypass, push, flash or release.
 
-### 0.1.38-Mattboxx-1.14-dev.1 — operational clarity, no new public release
+### 0.1.38-Mattboxx-1.14-dev.1 â€” operational clarity, no new public release
 
-- Rename product-facing documentation/UI to ESP32 Homelab Gateway — Mattboxx
+- Rename product-facing documentation/UI to ESP32 Homelab Gateway â€” Mattboxx
   Edition, preserving repository URL, app identity, NVS layout and user names.
-- Add passive LAN → Tailnet rule diagnostics, saved exposure path/source
+- Add passive LAN â†’ Tailnet rule diagnostics, saved exposure path/source
   explanations and next steps. Do not equate installed mappings or counters
   with service reachability. No new task, probe, socket or automatic poller.
 - New UI rules start disabled. Failed/malformed reads report unavailable,
@@ -1864,7 +1898,7 @@ User-facing changes and download instructions: [release notes](docs/releases/REL
 
 See [stable release notes and verification](docs/releases/RELEASE-1.12.md).
 
-### 0.1.33-Mattboxx-1.12-dev.1 — upstream fixes and optional WiFi policy (beta)
+### 0.1.33-Mattboxx-1.12-dev.1 â€” upstream fixes and optional WiFi policy (beta)
 
 - Integrate all published v0.1.32/v0.1.33 runtime changes: reduce WireGuard
   logging overhead, support legacy manual exit-node DNS/NAT, guard partial
@@ -1921,14 +1955,14 @@ See [release notes and verified scope](docs/releases/RELEASE-1.10.md).
   evidence of a panic. Log numeric WiFi disconnect reasons and memory budgets.
 - Add actual-C allocation/retry/endpoint regressions, two-restart device checks
   and opt-in private tunnel-counter diagnostics. Preserve every existing custom
-  feature, upstream v0.1.31 alignment and saved settings. Dev.12–17 were local
+  feature, upstream v0.1.31 alignment and saved settings. Dev.12â€“17 were local
   test candidates, not published releases; see the dev.18 validation record.
 - Fix session eviction with the idle timer OFF: all expiries were identical,
   so every additional login replaced slot zero, even immediately after use.
   Track activity independently; prefer empty/expired slots, then true LRU.
   Keep four sessions, token validation, optional timeout and password unchanged.
 
-### 0.1.31-Mattboxx-1.10-dev.11 — fix SNMP/Tailnet input recursion
+### 0.1.31-Mattboxx-1.10-dev.11 â€” fix SNMP/Tailnet input recursion
 
 - Resolve the reported alternating `ts_input_hook` / `wg_input_hook` crash.
   Periodic network and SNMP installers captured each other's input callbacks,
@@ -1943,7 +1977,7 @@ See [release notes and verified scope](docs/releases/RELEASE-1.10.md).
 - Add an opt-in long-running SNMP hardware soak with uptime and connection checks.
   Preserve all custom controls and configuration; this remains a beta candidate.
 
-### 0.1.31-Mattboxx-1.10-dev.10 — preserve admin access and legacy AP rules
+### 0.1.31-Mattboxx-1.10-dev.10 â€” preserve admin access and legacy AP rules
 
 - Reserve both the running Web UI TCP listener and its next-boot configured
   port until restart. Saving a new web port cannot expose the still-active
@@ -1965,7 +1999,7 @@ See [release notes and verified scope](docs/releases/RELEASE-1.10.md).
   Preserve dev.9 packet handling and all earlier custom features. This is a
   development candidate; no stable/beta release or device validation is implied.
 
-### 0.1.31-Mattboxx-1.10-dev.9 — reliable receive-DNAT packet handling
+### 0.1.31-Mattboxx-1.10-dev.9 â€” reliable receive-DNAT packet handling
 
 - Normalize fragmented TCP/UDP datagrams before the pinned ESP-IDF SDK applies
   receive DNAT. Enforce the installed listener policy on the complete datagram,
@@ -1990,7 +2024,7 @@ See [release notes and verified scope](docs/releases/RELEASE-1.10.md).
   WOL, remote updates and existing saved settings. This development candidate
   is not a hardware validation or a new stable/beta release.
 
-### 0.1.31-Mattboxx-1.10-dev.8 — serialize forwarding configuration transactions
+### 0.1.31-Mattboxx-1.10-dev.8 â€” serialize forwarding configuration transactions
 
 - Serialize AP-side and LAN-to-Tailnet conflict checks, NVS writes/commits and
   in-memory publication with one static configuration mutex. Two simultaneous
@@ -2010,7 +2044,7 @@ See [release notes and verified scope](docs/releases/RELEASE-1.10.md).
   and all previous fork features. These software checks are not a device test,
   fragment-forwarding certification or a new stable/beta release.
 
-### 0.1.31-Mattboxx-1.10-dev.7 — enforce forwarding policy at IPv4 processing time
+### 0.1.31-Mattboxx-1.10-dev.7 â€” enforce forwarding policy at IPv4 processing time
 
 - Move Tailnet listener enforcement from early Wi-Fi/WireGuard input callbacks
   to the TCP/IP core's IPv4 input, before the SDK performs receive DNAT. A packet
@@ -2034,7 +2068,7 @@ See [release notes and verified scope](docs/releases/RELEASE-1.10.md).
 - Preserve dev.6 and earlier fork features; no hardware/fragment-forwarding
   certification or new stable release is implied by these software checks.
 
-### 0.1.31-Mattboxx-1.10-dev.6 — Tailnet forwarding policy and saved-rule validation
+### 0.1.31-Mattboxx-1.10-dev.6 â€” Tailnet forwarding policy and saved-rule validation
 
 - Apply LAN-to-Tailnet listener filtering only to packets addressed to the
   receiving interface, matching the pinned SDK's receive-side DNAT condition.
@@ -2058,7 +2092,7 @@ See [release notes and verified scope](docs/releases/RELEASE-1.10.md).
 - Preserve dev.5 and earlier fork features. This software-tested candidate is
   not a new stable release or hardware/fragment-forwarding certification.
 
-### 0.1.31-Mattboxx-1.10-dev.5 — network hook and forwarding persistence fixes
+### 0.1.31-Mattboxx-1.10-dev.5 â€” network hook and forwarding persistence fixes
 
 - Identify the WireGuard input interface by its pinned driver's `wg` name
   as well as its Tailnet address. Never hook a CGNAT Wi-Fi, Ethernet or AP
@@ -2076,7 +2110,7 @@ See [release notes and verified scope](docs/releases/RELEASE-1.10.md).
   ASan/UBSan in CI; this candidate has not been flashed or hardware-certified.
 - Retain all dev.4 update, ntfy privacy/transport and existing fork features.
 
-### 0.1.31-Mattboxx-1.10-dev.4 — opt-in fork updates and ntfy transport/state hardening
+### 0.1.31-Mattboxx-1.10-dev.4 â€” opt-in fork updates and ntfy transport/state hardening
 
 - Disable Install latest update after a successful check finds no newer
   compatible release; re-enable it when an update is found. Preserve one-click
@@ -2125,7 +2159,7 @@ See [release notes and verified scope](docs/releases/RELEASE-1.10.md).
 - Add actual-C downloader failure/selection tests, sanitizer CI and UI scenarios.
   No board has been flashed or declared stable as part of this implementation.
 
-### 0.1.31-Mattboxx-1.9-dev — upstream alignment
+### 0.1.31-Mattboxx-1.9-dev â€” upstream alignment
 
 - Integrate published upstream v0.1.30 and v0.1.31, without importing later
   unreleased main-branch commits or removing Mattboxx features.
@@ -2150,7 +2184,7 @@ See [release notes and verified scope](docs/releases/RELEASE-1.10.md).
   mutations, UI status tests and fixed-baseline feature-preservation guards.
 - Build/test details and hardware limitations: [integration record](docs/upstream/UPSTREAM-0.1.31.md).
 
-## [0.1.29-Mattboxx-1.8] — 2026-10-04
+## [0.1.29-Mattboxx-1.8] â€” 2026-10-04
 
 ### Fixed
 
@@ -2169,7 +2203,7 @@ See [release notes and verified scope](docs/releases/RELEASE-1.10.md).
 - Opt-in HTTPS/info hardware soak without logging private payloads.
 - Coverage, limitations and downloads: [release record](docs/releases/RELEASE-1.8.md).
 
-## [0.1.19-Mattboxx-1.4] — 2026-09-05
+## [0.1.19-Mattboxx-1.4] â€” 2026-09-05
 
 ### Added
 
@@ -2187,7 +2221,7 @@ See [release notes and verified scope](docs/releases/RELEASE-1.10.md).
   statistics now compare both idle tasks with the aggregate capacity of both
   cores and tolerate tasks appearing while a sample is collected.
 
-## [0.1.19-Mattboxx-1.3] — 2026-09-05
+## [0.1.19-Mattboxx-1.3] â€” 2026-09-05
 
 ### Security
 
@@ -2208,11 +2242,11 @@ See [release notes and verified scope](docs/releases/RELEASE-1.10.md).
 - Renamed and retagged the GitHub project for clearer ESP32/Tailscale gateway
   discovery while retaining prominent upstream credit.
 
-## [0.1.19-Mattboxx-1.2] — 2026-09-04
+## [0.1.19-Mattboxx-1.2] â€” 2026-09-04
 
 ### Added
 
-- A dedicated **LAN → Tailnet Port Forwarding** table exposes individual TCP
+- A dedicated **LAN â†’ Tailnet Port Forwarding** table exposes individual TCP
   or UDP services from a Tailnet peer on the ESP32 uplink address. It is
   independent of the ESP access point, supports Tailscale IPv4 and MagicDNS
   peer names, requires an allowed-source CIDR, and reports rule state/counters
@@ -2224,12 +2258,12 @@ See [release notes and verified scope](docs/releases/RELEASE-1.10.md).
 
 ### Fixed
 
-- LAN → Tailnet rules no longer fail with `incomplete rule` when browser
+- LAN â†’ Tailnet rules no longer fail with `incomplete rule` when browser
   number inputs arrive as JSON strings. The browser now emits integer ports
   and the API also accepts strictly numeric strings for compatibility.
 - Disabling the web password gate no longer dims the entire Web session card;
   the session-timeout controls remain readable and usable.
-- The LAN → Tailnet regression test now uses the public API field name.
+- The LAN â†’ Tailnet regression test now uses the public API field name.
 - Port-map startup logs now report the number of mappings actually installed
   instead of subtracting configured/disabled entries.
 
@@ -2251,7 +2285,7 @@ See [release notes and verified scope](docs/releases/RELEASE-1.10.md).
 - WiFi modem sleep is disabled and the socket pool is raised from 10 to 16
   for lower forwarding latency and reliable concurrent UI/MQTT/ntfy traffic.
 
-## [0.1.19-Mattboxx-1.1] — 2026-09-04
+## [0.1.19-Mattboxx-1.1] â€” 2026-09-04
 
 ### Fixed
 
@@ -2262,7 +2296,7 @@ See [release notes and verified scope](docs/releases/RELEASE-1.10.md).
   still take the PBKDF2 path, and changing or clearing the password invalidates
   the cache.
 
-## [0.1.19] — 2026-08-15
+## [0.1.19] â€” 2026-08-15
 
 Stable release. Promotes the 0.1.19-beta1 DERP-liveness work to a stable
 build after an eight-day beta bake; **no functional changes versus
@@ -2270,14 +2304,14 @@ build after an eight-day beta bake; **no functional changes versus
 
 Bake evidence: the reference device ran 168 hours without a single reboot
 or crash, during which the new control-plane map-stream watchdog caught and
-self-healed **eight** silently dead map sessions — roughly one per day, each
+self-healed **eight** silently dead map sessions â€” roughly one per day, each
 one an outage that earlier firmware would have ridden out as a wedged
 control plane until someone power-cycled the board. A second device on a
 different continent ran the same build with no faults reported.
 
-## [0.1.19-beta1] — 2026-08-07
+## [0.1.19-beta1] â€” 2026-08-07
 
-**Beta pre-release** — DERP relay liveness. Ports the esphome-tailscale
+**Beta pre-release** â€” DERP relay liveness. Ports the esphome-tailscale
 v0.5.5 fix bundle and the HTTP/2 reassembly series into the microlink
 submodule (reported and analyzed by timmills in esphome-tailscale#31/#32/#33,
 bench-verified there), plus two earlier fixes those trees had and ours
@@ -2287,21 +2321,21 @@ didn't.
 
 - **A dead DERP relay connection now recovers on its own.** Previously 3
   failed connect attempts parked the relay task forever with nothing left to
-  re-arm it — the device stayed "connected" while relay-only peers could
-  never reach it again. Now: endless exponential backoff (5 s → 60 s cap),
+  re-arm it â€” the device stayed "connected" while relay-only peers could
+  never reach it again. Now: endless exponential backoff (5 s â†’ 60 s cap),
   a 90 s RX-liveness watchdog on a "connected" relay, and every connect
   failure path tears the TLS context down completely (each leaked ~17 KB
   before, eventually killing all later handshakes). (microlink submodule.)
 - **ACL revocation reaches the device.** A full `Peers` list in a
-  MapResponse is now authoritative — table entries omitted from it are
+  MapResponse is now authoritative â€” table entries omitted from it are
   swept, and peer removal also drops the NVS boot-cache entry, so revoked
   peers stay gone across reboots instead of resurrecting.
 - **Large MapResponses no longer corrupt the long-poll stream.** HTTP/2
   frames that span a read boundary are reassembled instead of dropped
   (a big netmap deterministically desynced the stream parser).
 - **Control-plane map-stream watchdog** (silent mapSession death behind a
-  live HTTP/2 front end → automatic re-register within ~5 min) and the
-  register-after-stream-read ordering fix — catch-up ports of
+  live HTTP/2 front end â†’ automatic re-register within ~5 min) and the
+  register-after-stream-read ordering fix â€” catch-up ports of
   esphome-tailscale v0.5.4/v0.5.2 fixes that predate this repo's submodule
   pin.
 - `DISCO decrypt failed` now names the claimed sender and arrival path.
@@ -2310,7 +2344,7 @@ didn't.
 
 - **Per-cause reconnect counters in telemetry** (`rcs`/`rct`/`rcd`/`rcr`):
   map-stream watchdog fires, coord transport deaths, DERP RX-watchdog
-  fires, and failed DERP connect attempts — so the fleet can distinguish
+  fires, and failed DERP connect attempts â€” so the fleet can distinguish
   watchdog saves from ordinary transport flaps (a single combined connect
   count overcounts).
 
@@ -2318,12 +2352,12 @@ didn't.
 
 - The opt-in netcheck home-DERP override (`tailscale_netcheck_override`,
   default OFF) still announces the *configured* region in
-  `NetInfo.PreferredDERP` while connecting to the measured one — peers
+  `NetInfo.PreferredDERP` while connecting to the measured one â€” peers
   would dial the announced region. Leave the override OFF (the default)
   until the announce-before-move rework (esphome-tailscale#36) lands
   upstream and gets ported.
 
-## [0.1.18] — 2026-08-06
+## [0.1.18] â€” 2026-08-06
 
 Stable release. Promotes the 0.1.18-beta1 changes (end-to-end Headscale
 support, netmap via the streaming long-poll, discoverable first-boot AP) to a
@@ -2333,13 +2367,13 @@ functional changes versus 0.1.18-beta1. Also folds in the GCC 14 build fix
 `esp_driver_i2c` is downgraded to non-fatal for that one component, so fresh
 builds succeed on hosts whose toolchain trips it.
 
-## [0.1.18-beta1] — 2026-07-03
+## [0.1.18-beta1] â€” 2026-07-03
 
 ### Added
 
 - **Headscale support works end-to-end.** (#7) The login-server field now
   accepts `host`, `host:port`, `http://host[:port]` and `https://host[:port]`
-  (TLS via the ESP-IDF public-CA bundle — Let's Encrypt works, self-signed
+  (TLS via the ESP-IDF public-CA bundle â€” Let's Encrypt works, self-signed
   does not), and the device fetches the control plane's Noise public key from
   `/key?v=88` instead of assuming the hosted-Tailscale key, so the ts2021
   machine-key handshake succeeds against Headscale. Validated live against
@@ -2350,26 +2384,26 @@ builds succeed on hosts whose toolchain trips it.
 
 ### Fixed
 
-- **Netmap arrives via the streaming long-poll (Headscale ≥ 0.26).**
-  Headscale only delivers the full netmap on a streaming map request — the
+- **Netmap arrives via the streaming long-poll (Headscale â‰¥ 0.26).**
+  Headscale only delivers the full netmap on a streaming map request â€” the
   old one-shot fetch got an empty response and reconnect-looped ("Empty
   MapResponse"). The initial netmap is now consumed from the long-poll
   stream; the hosted-Tailscale flow is unchanged.
-- **First-boot AP is discoverable.** (#9) Default SSID renamed `myssid` →
+- **First-boot AP is discoverable.** (#9) Default SSID renamed `myssid` â†’
   `ESP32-TSR-Setup`, the README now documents the default credentials and
   `http://192.168.4.1`, and boot prints the AP name + web-UI URL on serial
   at the default log level.
 
-## [0.1.17] — 2026-06-11
+## [0.1.17] â€” 2026-06-11
 
 Stable release. Promotes the 0.1.16 fixes (exit-node TAI64N handshake timestamps,
 DNS-relay task-stack hardening, OTA beta-channel JSON buffer) to a stable build;
 no functional changes versus 0.1.16.
 
-## [0.1.16] — 2026-06-11
+## [0.1.16] â€” 2026-06-11
 
 This release folds in the fixes that had only been serial-flashed since 0.1.12
-(0.1.13–0.1.15 were test builds, never published).
+(0.1.13â€“0.1.15 were test builds, never published).
 
 ### Fixed
 
@@ -2387,67 +2421,67 @@ This release folds in the fixes that had only been serial-flashed since 0.1.12
   and was being truncated, so "Check now" reported `parse failed (no firmware.bin
   asset?)` even though every release ships the asset. The buffer is now 128 KB.
 
-## [0.1.9] — 2026-06-04
+## [0.1.9] â€” 2026-06-04
 
 ### Added
 
-- **Source-NAT advertised routes** — an opt-in toggle (Tailscale settings, off by
-  default) that masquerades tunnel→LAN forwarded traffic to this device's uplink
+- **Source-NAT advertised routes** â€” an opt-in toggle (Tailscale settings, off by
+  default) that masquerades tunnelâ†’LAN forwarded traffic to this device's uplink
   IP, the way Tailscale's `--snat-subnet-routes` does. With it on, advertising the
   uplink subnet makes that LAN reachable from the tailnet out of the box (the
   upstream router no longer needs a route back to the tailnet). Enabling it offers
   to add the live uplink subnet to the advertised routes.
-- **Subnet prefix in the Status cards** — the Uplink and Access Point cards now
+- **Subnet prefix in the Status cards** â€” the Uplink and Access Point cards now
   show the address with its CIDR prefix (e.g. `192.168.4.1/24`, `192.168.32.1/24`).
-- **Factory-reset dialog recommends a backup** — the confirmation now highlights
+- **Factory-reset dialog recommends a backup** â€” the confirmation now highlights
   that you should download an encrypted config backup first, with a one-click
   "Back up first" link into the backup flow.
-- **Project logo in the header** — the web UI nav brand icon now uses an inline
+- **Project logo in the header** â€” the web UI nav brand icon now uses an inline
   chip + WiFi mark (crisp vector, stays sharp at small sizes) instead of the
   generic placeholder icon.
-- **Mascot in the Support card** — a small hand-drawn mascot next to the
+- **Mascot in the Support card** â€” a small hand-drawn mascot next to the
   "Buy me a coffee" button, centred with it.
 
 ### Changed
 
-- **OTA version compare is pre-release-aware** — the updater now follows SemVer
-  pre-release precedence (`0.1.9-beta1 < 0.1.9-beta2 < … < 0.1.9`), so a device on
+- **OTA version compare is pre-release-aware** â€” the updater now follows SemVer
+  pre-release precedence (`0.1.9-beta1 < 0.1.9-beta2 < â€¦ < 0.1.9`), so a device on
   one beta is offered the next beta and the final stable release supersedes every
   beta of that version. Beta builds carry the pre-release tag in their version
   string. Previously the suffix was ignored, so successive betas of the same
   `x.y.z` were never offered.
 
-## [0.1.8] — 2026-06-03
+## [0.1.8] â€” 2026-06-03
 
 ### Added
 
-- **OTA beta channel** — an opt-in toggle (System → Firmware update) that makes
+- **OTA beta channel** â€” an opt-in toggle (System â†’ Firmware update) that makes
   the updater also offer GitHub **pre-releases** (highest semver wins), so test
   devices can pull beta builds before they go stable. Off by default, so
   production devices keep tracking only stable releases (`/releases/latest`).
   Promote a beta by publishing it as a full (non-pre-release) release.
 
-## [0.1.7] — 2026-06-03
+## [0.1.7] â€” 2026-06-03
 
 Reliability-focused early-access update: over-the-air updates are now
 dependable, crash reports are actionable, and the Tailscale client (microlink)
-is consolidated. No breaking changes — settings and tailnet identity are
+is consolidated. No breaking changes â€” settings and tailnet identity are
 preserved across the update.
 
 ### Fixed
 
-- **OTA updates are now durable** — the running image marks itself valid after a
+- **OTA updates are now durable** â€” the running image marks itself valid after a
   healthy boot, so the bootloader rollback no longer reverts a fresh update on
   the next reboot.
-- **OTA downloads from GitHub Releases succeed** — the updater's HTTP buffer was
+- **OTA downloads from GitHub Releases succeed** â€” the updater's HTTP buffer was
   too small to hold the release-asset redirect header (it failed with
   `ESP_FAIL`).
-- **A failed OTA no longer crashes the device** — the install path used to panic
+- **A failed OTA no longer crashes the device** â€” the install path used to panic
   and reboot on any download error (risking a loop with auto-install enabled); it
   now surfaces the error and keeps running.
-- **Crash signatures are debuggable** — panic reports captured only the generic
+- **Crash signatures are debuggable** â€” panic reports captured only the generic
   `abort()` frames; they now record the backtrace through to the real fault
-  (Diagnostics → Reset history, and telemetry).
+  (Diagnostics â†’ Reset history, and telemetry).
 
 ### Changed
 
@@ -2455,20 +2489,20 @@ preserved across the update.
   Removed the non-functional manual channel control and the dead "Disable web
   interface" placeholder.
 - **microlink** consolidated onto a single maintained line.
-- **Telemetry hardened** — the anonymous device hash now carries an integrity
+- **Telemetry hardened** â€” the anonymous device hash now carries an integrity
   check so the collector can drop spoofed/garbage events; the collector keeps
   only coarse country/region and never stores a raw IP.
 
 ### Known limitations
 
-- **Headscale does not currently work** — the ts2021 control-plane Noise
+- **Headscale does not currently work** â€” the ts2021 control-plane Noise
   handshake fails (tracked in
   [#7](https://github.com/Csontikka/esp32-tailscale-subnet-router/issues/7));
   supersedes the "untested" note in 0.1.0. Hosted Tailscale is unaffected.
 - Carried over from 0.1.0: single 2.4 GHz radio (channel realign after a roam),
   MCU-class throughput, tailnet lock unsupported.
 
-## [0.1.0] — 2026-05-31
+## [0.1.0] â€” 2026-05-31
 
 First public early-access release. The firmware turns one ESP32-S3 into
 a WiFi NAT router and a Tailscale subnet router, configured entirely
@@ -2483,8 +2517,8 @@ from a built-in web UI.
   exit-node client and gateway, DERP-aware automatic MTU.
 - **Exit-node aware routing** with fail-closed behaviour, and DERP
   re-handshake on the WireGuard data plane so an exit-node session
-  survives a direct↔DERP transition.
-- **ACL firewall**: four hook points (Internet↔ESP, Clients↔ESP),
+  survives a directâ†”DERP transition.
+- **ACL firewall**: four hook points (Internetâ†”ESP, Clientsâ†”ESP),
   first-match-wins rules by protocol / CIDR / port / action, per-rule
   hit counters.
 - **DNS forwarder** for AP clients with a PSRAM-backed response cache,
@@ -2494,7 +2528,7 @@ from a built-in web UI.
   microSD "flight recorder" for control-plane stalls.
 - **DHCP**: reservations, live lease table with per-client signal, MAC
   denylist; **port forwarding**.
-- **Web UI**: responsive single-page admin served from the device —
+- **Web UI**: responsive single-page admin served from the device â€”
   first-run password setup, WiFi join, tailnet enrolment, firewall,
   diagnostics, system.
 - **Operations**: encrypted config backup/restore, OTA updates, per-sink

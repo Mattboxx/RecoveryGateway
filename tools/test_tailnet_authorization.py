@@ -74,6 +74,16 @@ static void basics(void) {
     assert(apply("{\"PacketFilter\":null}"));
     assert(!rx(4,6,"100.64.0.1","100.64.0.10",40000,80,2,key_a));
     standard();
+    ml_policy_status_t before,after;ml_policy_get_status(&before);
+    assert(rx(4,6,"100.64.0.1","100.64.0.10",40000,80,2,key_a));
+    ml_policy_get_status(&after);assert(!memcmp(before.rx_denied,after.rx_denied,sizeof before.rx_denied));
+    assert(!rx(4,6,"100.64.0.1","100.64.0.10",40000,22,2,key_a));
+    ml_policy_get_status(&after);assert(after.rx_denied[4]==before.rx_denied[4]+1);
+    before=after;
+    assert(!rx(4,6,"100.64.0.1","100.64.0.10",40000,80,2,key_b));
+    ml_policy_get_status(&after);assert(after.rx_denied[2]==before.rx_denied[2]+1);
+    before=after;ml_policy_reset();ml_policy_get_status(&after);
+    assert(!memcmp(before.rx_denied,after.rx_denied,sizeof before.rx_denied));standard();
     for(unsigned split=0;split<40;split++) {
         struct pbuf p=packet(4,6,"100.64.0.1","100.64.0.10",40000,80,2,split);
         assert(ml_policy_rx(&p,key_a));

@@ -14,6 +14,16 @@
 
 err_t __real_ip4_input(struct pbuf *packet, struct netif *input);
 
+/* Ethernet input records this before IP input; native IP tunnels queue
+ * directly to tcpip_input and can leave it unset. IP_PKTINFO uses this byte.
+ * Record the actual input, never a packet's claimed source address. Preserve
+ * existing bridge/physical ingress metadata. This is not authorization. */
+static void record_input_interface(struct pbuf *packet, struct netif *input)
+{
+    if (packet && input && packet->if_idx == NETIF_NO_INDEX)
+        packet->if_idx = netif_get_index(input);
+}
+
 static __attribute__((noinline)) struct pbuf *prepare_dnat_packet(struct pbuf *packet,struct netif *input)
 {
     uint8_t header[20];
@@ -80,6 +90,7 @@ err_t __wrap_ip4_input(struct pbuf *packet, struct netif *input)
     packet=prepare_dnat_packet(packet,input);
     PH_END(PH_DNAT_PREP, t_dnat, length);
     if(!packet)return ERR_OK;
+    record_input_interface(packet,input);
     PH_BEGIN(t_allow);
     bool allowed = tailnet_forward_allow_ipv4_packet(packet, input);
     PH_END(PH_ALLOW, t_allow, length);

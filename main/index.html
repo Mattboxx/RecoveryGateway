@@ -2805,6 +2805,7 @@
         <button type="button" role="tab" class="subnav-tab" data-sub="wifi" aria-selected="false">Gateway Wi-Fi</button>
         <button type="button" role="tab" class="subnav-tab" data-sub="clients" aria-selected="false">Clients</button>
         <button type="button" role="tab" class="subnav-tab" data-sub="services" aria-selected="false">Services</button>
+        <button type="button" role="tab" class="subnav-tab" data-sub="multicast" aria-selected="false">Multicast relay</button>
       </nav>
       <div class="subpage" data-sub="internet" role="tabpanel" aria-label="Internet">
       <!-- ===== Uplink networks (priority list, up to 5) ===== -->
@@ -3218,6 +3219,29 @@
       </div>
       </div>
 
+      <div class="subpage" data-sub="multicast" role="tabpanel" aria-label="Multicast relay">
+        <div class="card feature-card" id="mrelay-card" data-feature-state="unknown">
+          <div class="card-header"><div class="card-header-left"><span class="card-title">Multicast relay</span></div><span class="badge badge-neutral" id="mrelay-badge">Loading…</span></div>
+          <div class="card-body">
+            <p class="form-hint">Share selected UDP multicast groups between gateways through Tailscale or Headscale. Configure each gateway with the other gateways' Tailnet IPv4 addresses and matching groups and tunnel port.</p>
+            <label class="feature-switch"><input type="checkbox" id="mrelay-enabled" disabled><span class="feature-switch-track" aria-hidden="true"></span><span>Enable multicast relay</span></label>
+            <div class="grid grid-cols-2 mt-4">
+              <div class="form-group"><label class="form-label" for="mrelay-iface">Local interface</label><select class="input" id="mrelay-iface" disabled><option value="uplink">Uplink LAN (Wi-Fi or Ethernet)</option><option value="ap">Gateway Wi-Fi (AP)</option></select></div>
+              <div class="form-group"><label class="form-label" for="mrelay-port">Tunnel UDP port</label><input class="input" id="mrelay-port" type="number" min="1" max="65535" value="4430" disabled></div>
+              <div class="form-group"><label class="form-label" for="mrelay-peers">Peer gateways</label><input class="input mono" id="mrelay-peers" maxlength="96" placeholder="100.64.0.2, 100.64.0.3" disabled><span class="form-hint">Up to four IPv4 addresses, separated by commas. Tailnet policy must allow UDP on the tunnel port between these gateways.</span></div>
+              <div class="form-group"><label class="form-label" for="mrelay-groups">Multicast groups</label><input class="input mono" id="mrelay-groups" maxlength="96" placeholder="239.255.42.1:5000" disabled><span class="form-hint">Up to four exact group:port entries. Link-local multicast is blocked.</span></div>
+            </div>
+            <p class="form-hint mt-4">Limited to 20 datagrams per second in each direction and 1400-byte payloads. Identical payloads on a port are suppressed for five seconds to prevent loops. Remote devices see this gateway as the sender.</p>
+            <p class="form-hint" id="mrelay-status" role="status">Settings have not loaded yet.</p>
+            <div class="stat-list">
+              <div class="stat-row"><span class="stat-label">Sent to peer gateways</span><span class="stat-value" id="mrelay-out">—</span></div>
+              <div class="stat-row"><span class="stat-label">Received from peer gateways</span><span class="stat-value" id="mrelay-in">—</span></div>
+            </div>
+            <p class="form-hint" id="mrelay-drop"></p>
+          </div>
+          <div class="form-footer"><span class="form-footer-hint">Tailscale is required. The relay waits when the network or routing resources are unavailable.</span><div class="form-footer-actions"><button class="btn btn-ghost btn-md" id="mrelay-refresh" type="button">Refresh</button><button class="btn btn-primary btn-md" id="mrelay-save" type="button" disabled>Save</button></div></div>
+        </div>
+      </div>
     </div>
 
     <!-- =================================================================
@@ -6327,7 +6351,7 @@
 
     function loadPageState(page) {
       if (page === 'status') { fetchStatus(); loadServiceGatewaySummary(); histUi.loadTrends(); statusExtras.load(); }
-      if (page === 'network') { loadNetwork(); loadServiceLeases(); loadEthernet(); loadCellular(); loadServiceWatch(); ddnsUi.load(); }
+      if (page === 'network') { if (typeof multicastUi !== 'undefined') multicastUi.load(); loadNetwork(); loadServiceLeases(); loadEthernet(); loadCellular(); loadServiceWatch(); ddnsUi.load(); }
       if (page === 'tailscale') { loadTailscale(); loadTailnetNames(); }
       if (page === 'firewall') loadFirewall();
       if (page === 'automation') { loadWol(); loadMqtt(); loadNtfy(); ntUi.load(); }
@@ -11988,6 +12012,85 @@
     });
 
     /* ===== SD flight-recorder ===== */
+    var multicastUi = (function () {
+      var dirty = false, saving = false, loaded = false, revision = 0, serial = 0, timer;
+      function el(id) { return document.getElementById('mrelay-' + id); }
+      function controls(enabled) {
+        ['enabled', 'iface', 'port', 'peers', 'groups'].forEach(function (id) { el(id).disabled = !enabled; });
+      }
+      function load() {
+        clearTimeout(timer);
+        var request = ++serial;
+        return apiFetch('/api/mesh-relay').then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.json();
+        }).then(function (d) {
+          if (request !== serial) return;
+          if (typeof d.enabled !== 'boolean' || !['uplink', 'ap'].includes(d.interface) ||
+              !Number.isInteger(d.tunnel_port) || d.tunnel_port < 1 || d.tunnel_port > 65535 ||
+              typeof d.peers !== 'string' || typeof d.groups !== 'string' ||
+              typeof d.status !== 'string')
+            throw new Error('Invalid relay settings');
+          loaded = true;
+          if (!dirty && !saving) {
+            el('enabled').checked = d.enabled;
+            el('iface').value = d.interface;
+            el('port').value = d.tunnel_port;
+            el('peers').value = d.peers;
+            el('groups').value = d.groups;
+          }
+          controls(!saving);
+          setFeatureCardState('mrelay-card', dirty ? el('enabled').checked : d.enabled);
+          el('badge').textContent = !d.enabled ? 'Off' : /^Relaying/.test(d.status) ? 'Relaying' : 'Waiting';
+          el('badge').className = 'badge ' + (!d.enabled ? 'badge-neutral' : /^Relaying/.test(d.status) ? 'badge-success' : 'badge-warning');
+          el('status').textContent = d.status;
+          el('out').textContent = d.to_peers;
+          el('in').textContent = d.from_peers;
+          el('drop').textContent = 'Dropped: duplicate ' + d.dropped_duplicate + ', budget ' + d.dropped_budget +
+            ', peer ' + d.dropped_unknown_peer + ', group ' + d.dropped_unknown_group +
+            ', source ' + d.dropped_source + '; send errors ' + d.send_errors;
+          el('save').disabled = saving || !dirty;
+          if (d.enabled && document.getElementById('page-network').classList.contains('active'))
+            timer = setTimeout(load, 5000);
+        }).catch(function (error) {
+          if (request === serial) el('status').textContent = 'Unavailable: ' + error.message;
+        });
+      }
+      ['enabled', 'iface', 'port', 'peers', 'groups'].forEach(function (id) {
+        el(id).addEventListener('change', change);
+        if (el(id).tagName === 'INPUT' && el(id).type !== 'checkbox') el(id).addEventListener('input', change);
+      });
+      function change() {
+        dirty = true;
+        revision++;
+        el('save').disabled = !loaded || saving;
+        setFeatureCardState('mrelay-card', el('enabled').checked);
+      }
+      el('refresh').addEventListener('click', load);
+      el('save').addEventListener('click', async function () {
+        if (saving || !loaded) return;
+        var body = {enabled: el('enabled').checked, interface: el('iface').value,
+          tunnel_port: Number(el('port').value), peers: el('peers').value.trim(),
+          groups: el('groups').value.trim()};
+        var ownRevision = revision;
+        saving = true;
+        serial++;
+        controls(false);
+        el('save').disabled = true;
+        try {
+          var r = await apiFetch('/api/mesh-relay', {method: 'POST',
+            headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+          var result = await r.json();
+          if (!r.ok || !result.ok) throw new Error(result.error || ('HTTP ' + r.status));
+          if (revision === ownRevision) dirty = false;
+          showToast('success', 'Multicast relay saved', '', 3000);
+        } catch (error) { el('status').textContent = 'Not saved: ' + error.message; }
+        finally { saving = false; controls(true); el('save').disabled = !dirty; }
+        if (!dirty) load();
+      });
+      return {load: load};
+    })();
+
     var sdlogState = { present: false, enabled: false, checking: false };
 
     function sdlogRenderFiles(list) {

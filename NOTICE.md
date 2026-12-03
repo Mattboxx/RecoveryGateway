@@ -32,6 +32,9 @@ license:
   Published 3.0.17 and 3.0.18-beta.2/beta.3 still pin their original MIT snapshots.
   Each release's source and notices identify its exact dependency revision.
 - **Immediate upstream:** https://github.com/Csontikka/microlink.
+  DERP selection refinements from its v0.1.42/v0.1.43 integration
+  (`95bbcf81667c`), originating in esphome-tailscale, are adapted with
+  this edition's existing probe, cache and worker implementation retained.
 - **Original project:** https://github.com/CamM2325/microlink, by
   **Cameron Malone**. Fork lineage: CamM2325 → Csontikka → Mattboxx.
 - **Current fork licence:** GPL-3.0-only with the ESP-IDF linking permission in
@@ -167,3 +170,16 @@ Names and marks belong to their respective owners and describe compatibility.
 This project is an independent, community-built client and is **not**
 affiliated with, endorsed by, or sponsored by Tailscale Inc. or the
 Headscale project or Espressif. No trademark rights are granted by this notice.
+
+## And137 multicast relay and accepted-subnet TCP routing
+
+The initial multicast relay implementation (main/mesh_relay.c and .h, and its
+core test) and the TCP accepted-subnet NAPT exception are adapted from
+[And137/RecoveryGateway](https://github.com/And137/RecoveryGateway), revision
+ccf2e3a257daa360e50e72205945e51fc7ba64c7.
+Copyright (C) 2026 And137. The source notices reference GPL-3.0-only and the
+repository's LICENSE-EXCEPTION.md. Those notices are retained.
+
+Mattboxx Edition adds interface/destination validation, receive/traffic/resource
+limits, lifecycle retry and UI integration. P4 hardware changes and the fork's
+update repository identity are not included.

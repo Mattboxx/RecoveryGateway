@@ -5,6 +5,8 @@ Reads the symbol table of the built ELF and checks where the linker put:
   driver): in flash, moved there by main/usb_flash.lf;
 - the plain state of usb_port.c, cell_uplink.c and eth_uplink.c: in PSRAM
   (EXT_RAM_BSS_ATTR), not in internal DRAM.
+The relay workspace is allocated lazily in PSRAM; its allocation and cleanup
+are checked by test_mesh_relay_runtime.py, not inferred from ELF placement.
 Atomics and spinlocks stay internal on purpose (no atomics in PSRAM on the
 ESP32-S3) and are not listed. Usage: check_usb_ram_placement.py <build dir>
 """

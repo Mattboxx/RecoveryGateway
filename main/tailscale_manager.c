@@ -78,7 +78,7 @@ int32_t tailscale_advertise_exit_node = 0;
 int32_t tailscale_max_peers = 16;
 uint32_t tailscale_exit_node_ip = 0;
 int32_t tailscale_netcheck_override = 1;          /* Upstream 0.1.34: corrected concurrent STUN measurements and sticky region selection. Existing explicit ts_nc_ovr policy is retained. */
-int32_t tailscale_netcheck_threshold_ms = 100;    /* default: 100 ms hysteresis (sticky — home routers rarely beat Frankfurt enough to be worth switching) */
+int32_t tailscale_netcheck_threshold_ms = 10;     /* Later picks need 10 ms and one-third improvement; stored settings are preserved. */
 int32_t tailscale_control_loss_mode = CONTROL_LOSS_KEEP;
 int32_t tailscale_control_loss_grace_s = CONTROL_LOSS_GRACE_DEFAULT;
 _Static_assert(CONTROL_LOSS_KEEP == ML_POLICY_LOSS_KEEP && CONTROL_LOSS_BOUNDED == ML_POLICY_LOSS_BOUNDED
@@ -186,6 +186,39 @@ void tailscale_retry_peer_dns(void)
     tailscale_lifecycle_release();
 }
 
+/* Validate the typed control-plane prefix values before persistence or use.
+ * cJSON accepts arbitrary strings; the server's Prefix decoder does not. */
+bool tailscale_validate_routes(const char *text)
+{
+    if (!text || strlen(text) > 400) return false;
+    for (const char *p = text; *p;) {
+        const char *end = p + strcspn(p, "\r\n");
+        const char *next = end + strspn(end, "\r\n");
+        while (p < end && (*p == ' ' || *p == '\t')) p++;
+        while (end > p && (end[-1] == ' ' || end[-1] == '\t')) end--;
+        size_t n = (size_t)(end - p);
+        if (n) {
+            char cidr[64];
+            if (n >= sizeof cidr) return false;
+            memcpy(cidr, p, n); cidr[n] = 0;
+            char *slash = strchr(cidr, '/');
+            if (!slash || slash == cidr || !slash[1]) return false;
+            *slash++ = 0;
+            unsigned bits = 0, digits = 0;
+            for (const char *q = slash; *q; q++) {
+                if (*q < '0' || *q > '9' || ++digits > 3) return false;
+                bits = bits * 10 + (unsigned)(*q - '0');
+            }
+            int family = strchr(cidr, ':') ? AF_INET6 : AF_INET;
+            uint8_t address[16];
+            if (bits > (family == AF_INET ? 32u : 128u) ||
+                inet_pton(family, cidr, address) != 1) return false;
+        }
+        p = next;
+    }
+    return true;
+}
+
 /* Read saved settings into caller-owned storage: no mutable static preview
  * shared between HTTP, MQTT and the connect task. Manual routes are untouched. */
 bool tailscale_routes_preview(char *out, size_t capacity)
@@ -217,7 +250,7 @@ bool tailscale_routes_preview(char *out, size_t capacity)
     if (!manual) return false;
     int32_t selected_exit = 0;
     (void)nvs_param_get_int("ts_exit_node", &selected_exit);
-    bool ok = strlen(manual) <= 400 &&
+    bool ok = tailscale_validate_routes(manual) &&
               !(selected_exit && route_list_has_default_v4(manual)) &&
               route_list_add(out, capacity, manual);
     free(manual);

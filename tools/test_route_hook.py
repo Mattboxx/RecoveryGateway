@@ -49,6 +49,8 @@ struct netif { struct netif *next; char name[2]; uint8_t num, napt, flags; bool 
 #define NETIF_FLAG_ETHARP 0x08
 #define IPADDR4_INIT(v) {v}
 static struct netif *netif_list, *netif_default;
+static struct netif *tailnet_tcp_reply_route(const ip4_addr_t *s,const ip4_addr_t *d){(void)s;(void)d;return NULL;}
+
 #define netif_ip4_addr(n) (&(n)->ip)
 #define netif_ip4_netmask(n) (&(n)->mask)
 #define netif_ip4_gw(n) (&(n)->gw)
@@ -163,6 +165,28 @@ int main(void) {
     assert(napt_calls==4 && napt_enabled_at_call && ap.napt==1);
     header.proto=17; __wrap_ip_napt_forward(NULL,&header,&ap,&wg);
     assert(napt_calls==5 && napt_enabled_at_call);
+    reset();
+    ap.napt=1; tailscale_accept_routes=1;
+    tailscale_accepted_route_t remote = {0x0a140000,16};
+    publish_accepted_routes(&remote,1);
+    header=(struct ip_hdr){.dest={swap32(0x0a140102)},.proto=6};
+    napt_calls=0;
+    __wrap_ip_napt_forward(NULL,&header,&ap,&wg);
+    assert(napt_calls==0 && ap.napt==1);        /* original TCP tuple kept */
+    tailscale_accept_routes=0;
+    __wrap_ip_napt_forward(NULL,&header,&ap,&wg); assert(napt_calls==1);
+    tailscale_accept_routes=1;
+    header.proto=17;
+    __wrap_ip_napt_forward(NULL,&header,&ap,&wg); assert(napt_calls==2);
+    header.proto=6;
+    __wrap_ip_napt_forward(NULL,&header,&ap,&sta); assert(napt_calls==3);
+    header.dest.addr=swap32(0x0a150102);
+    __wrap_ip_napt_forward(NULL,&header,&ap,&wg); assert(napt_calls==4);
+    header.dest.addr=swap32(0x0a140102);
+    publish_accepted_routes(NULL,0);
+    __wrap_ip_napt_forward(NULL,&header,&ap,&wg); assert(napt_calls==5);
+    remote=(tailscale_accepted_route_t){0,0}; publish_accepted_routes(&remote,1);
+    __wrap_ip_napt_forward(NULL,&header,&ap,&wg); assert(napt_calls==6);
     reset();
     eth=sta; eth.name[0]='e'; eth.name[1]='n'; eth.ip.addr=swap32(0xc0a80115);
     sta.next=&eth; selected_eth=&eth; binding=eth.ip.addr;
