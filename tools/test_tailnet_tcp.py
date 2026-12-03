@@ -13,7 +13,8 @@ SDK=Path(os.environ['LWIP_SOURCE'])
 tree=ast.parse((ROOT/'tools/test_tailnet_sdk.py').read_text(encoding='utf-8'))
 const={n.targets[0].id:ast.literal_eval(n.value) for n in tree.body
        if isinstance(n,ast.Assign) and isinstance(n.targets[0],ast.Name) and n.targets[0].id in ('options','arch')}
-options=const['options'].replace('#define IP_NAPT 1','#define IP_NAPT 0').replace('#define IP_FORWARD 1','#define IP_FORWARD 0').replace('#define LWIP_UDP 1','#define LWIP_UDP 0')
+# Match ESP-IDF's 32-bit pbuf/TCP option alignment, not lwIP's generic 1-byte default.
+options='#define MEM_ALIGNMENT 4\n'+const['options'].replace('#define IP_NAPT 1','#define IP_NAPT 0').replace('#define IP_FORWARD 1','#define IP_FORWARD 0').replace('#define LWIP_UDP 1','#define LWIP_UDP 0')
 program=r'''
 #include <assert.h>
 #include <stdio.h>
