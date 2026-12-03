@@ -47,7 +47,11 @@ def wait(i,enabled):
   if bool(d['running'])==enabled and (not enabled or d['status'].startswith('Relaying')):return d
   time.sleep(.5)
  raise AssertionError('Relay readiness')
-rx=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);rx.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);rx.bind(('',PORT));rx.setsockopt(socket.IPPROTO_IP,socket.IP_ADD_MEMBERSHIP,socket.inet_aton(G)+socket.inet_aton(LAN));rx.settimeout(.2)
+rx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+rx.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+rx.bind((LAN if os.name == 'nt' else G, PORT))
+rx.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, socket.inet_aton(G) + socket.inet_aton(LAN))
+rx.settimeout(.2)
 tx=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);tx.bind((LAN,0));tx.setsockopt(socket.IPPROTO_IP,socket.IP_MULTICAST_IF,socket.inet_aton(LAN));tx.setsockopt(socket.IPPROTO_IP,socket.IP_MULTICAST_TTL,1)
 def exchange(size,direction=0,seconds=5):
  # The opposite gateway generates local multicast itself, so its own local

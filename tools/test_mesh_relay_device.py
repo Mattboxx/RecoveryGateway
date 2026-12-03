@@ -38,7 +38,10 @@ c=dict(enabled=True,interface='uplink',tunnel_port=TUNNEL,peers=a.peer,groups=f'
 def frame(payload,group=G,port=PORT): return b'MR\x02\0'+socket.inet_aton(group)+struct.pack('!H',port)+payload
 def token(prefix): return prefix+secrets.token_bytes(12)
 lan=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);lan.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
-lan.bind(('',PORT));lan.setsockopt(socket.IPPROTO_IP,socket.IP_ADD_MEMBERSHIP,socket.inet_aton(G)+socket.inet_aton(a.lan))
+# Winsock binds the local interface address; POSIX binds the multicast
+# group. The membership also names the physical receive interface.
+lan.bind((a.lan if os.name == 'nt' else G, PORT))
+lan.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, socket.inet_aton(G) + socket.inet_aton(a.lan))
 lan.settimeout(.3)
 local=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);local.bind((a.lan,0))
 local.setsockopt(socket.IPPROTO_IP,socket.IP_MULTICAST_IF,socket.inet_aton(a.lan))
