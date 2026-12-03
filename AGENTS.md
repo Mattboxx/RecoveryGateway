@@ -19,9 +19,14 @@ authorization for external writes or production network changes.
 
 ## Permissions and safety boundaries
 
-- **No push, physical flash/OTA install, release/tag publication, destructive
-  external operation or remote repository URL change without explicit user
-  authorization.** Do not reuse old flashing permission for a newer candidate.
+- The owner grants standing authorization for candidate flash/OTA installation
+  and hardware qualification within the requested project work. Do not request
+  renewed consent for each build. Identify the intended device, verify backups,
+  preserve its settings and recovery image, and keep a concrete recovery path.
+- **No push, release/tag publication, destructive external operation or remote
+  repository URL change without explicit user authorization**, unless already
+  authorized in the active task. Hardware-test authority does not itself grant
+  permission to publish firmware or change live Tailnet policy.
 - Do not change live Tailnet policies, credentials, device settings or network
   exposure just to run a test without appropriate explicit authority.
 - Keep public stable artifacts intact. Never relabel an old image as a new one.
