@@ -111,3 +111,22 @@ LAN subnet merely to exchange relay frames between gateway Tailnet addresses.
 Avoid overlapping advertised subnets when selecting a remote route: an approved
 standby route need not be the route currently supplied by the control plane.
 Use the route diagnostic and verify the reciprocal return route.
+
+Route approval is not a service grant. Do not assume a member-only Tailnet rule
+authorizes the original addresses of clients behind an AP. For example, an
+explicit temporary legacy ACL for a client subnet and one remote service is:
+
+```json
+{
+  "action": "accept",
+  "src": ["192.0.2.0/24"],
+  "dst": ["198.51.100.10:80"],
+  "proto": "tcp"
+}
+```
+
+These are documentation-only addresses; use your actual intended subnet and
+service. Add this to the existing ACL list, preserving other rules. Use the
+equivalent scoped grant if that policy uses grants. Remove laboratory exceptions
+afterward. Client machines that already accept VPN subnet routes can select a
+different path; verify their actual next hop as well as the gateway diagnostic.
