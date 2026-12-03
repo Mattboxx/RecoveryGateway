@@ -49,6 +49,8 @@ struct netif { struct netif *next; char name[2]; uint8_t num, napt, flags; bool 
 #define NETIF_FLAG_ETHARP 0x08
 #define IPADDR4_INIT(v) {v}
 static struct netif *netif_list, *netif_default;
+static struct netif *tailnet_tcp_reply_route(const ip4_addr_t *s,const ip4_addr_t *d){(void)s;(void)d;return NULL;}
+
 #define netif_ip4_addr(n) (&(n)->ip)
 #define netif_ip4_netmask(n) (&(n)->mask)
 #define netif_ip4_gw(n) (&(n)->gw)

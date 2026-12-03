@@ -621,16 +621,20 @@ control-plane connections and private DISCO endpoints must keep their physical
 uplink. This also leaves an otherwise valid TCP reply to a routed AP client with
 no tunnel route when the local service was reached at another interface address.
 
-The TCP input wrapper temporarily supplies the actual WireGuard interface index
-to an otherwise unbound matching listener during SYN processing. lwIP copies its
-existing `netif_idx` byte to the new PCB before the SYN-ACK; the shared listener is
-restored synchronously on tcpip_thread. LAN/AP accepts and explicit bindings stay
-unchanged. There is no new flow table, heap allocation, timer or socket. The
-connection fails rather than falling back to a physical interface if its tunnel
-index disappears. Authorization remains before TCP input, and is not inferred
-from source addresses. The actual-SDK TCP regression tests route inheritance,
-handshake/data, the physical-interface negative and shared/explicit listeners;
-physical qualification is tracked separately.
+A synchronous TCP/IP-thread reply hint routes the exact reverse of the current
+WireGuard TCP input, including its first SYN-ACK. It uses copied addresses on the
+wrapper stack, not a header pointer whose pbuf may already be freed. A nested call
+restores its previous scope. After SYN processing, a matching new SYN_RCVD PCB is
+pinned using its existing `netif_idx` byte for asynchronous writes. The shared
+listener is never modified: a low-memory accept callback may legally close or
+recreate it. LAN/AP accepts and explicit bindings stay unchanged.
+
+There is one TCP/IP-thread-scoped pointer (4 bytes on ESP32-S3), no new per-flow
+table, heap allocation, timer or socket. The connection fails rather than falling
+back to a physical interface if its tunnel index disappears. Authorization remains
+before TCP input. Actual-SDK regressions cover handshake/data, malformed headers,
+PCB allocation failure with listener close, physical-interface negatives and
+shared/explicit listeners. Hardware qualification is recorded separately.
 
 ## DERP selection alignment through upstream v0.1.43 (2026-12-03)
 

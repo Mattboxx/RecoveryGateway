@@ -22,16 +22,27 @@ program=r'''
 #include "lwip/mem.h"
 #include "lwip/memp.h"
 #include "lwip/tcp.h"
+#include "tailnet_tcp.h"
 #include "lwip/priv/tcp_priv.h"
 #include "lwip/ip4.h"
 #include "lwip/inet_chksum.h"
 static struct netif sta,wg;
 static unsigned via_sta,via_wg,accepted,echoes;
 static unsigned target_port=80;
+static unsigned tcp_offset=0x50;
+static unsigned fail_pcb,oom_accepts;
+void *__real_memp_malloc(memp_t type);
+void *__wrap_memp_malloc(memp_t type){if(fail_pcb&&type==MEMP_TCP_PCB)return NULL;return __real_memp_malloc(type);}
 static uint32_t server_sequence;
 u32_t sys_now(void){return 100;}
 void tcp_timer_needed(void){}
-struct netif *test_route(const ip4_addr_t*s,const ip4_addr_t*d){(void)s;(void)d;return &sta;}
+struct netif *test_route(const ip4_addr_t*s,const ip4_addr_t*d){
+#ifndef TAILNET_TCP_BASELINE
+ struct netif*r=tailnet_tcp_reply_route(s,d);if(r)return r;
+#else
+ (void)s;(void)d;
+#endif
+ return &sta;}
 static uint32_t read32(const uint8_t*p){return ((uint32_t)p[0]<<24)|((uint32_t)p[1]<<16)|((uint32_t)p[2]<<8)|p[3];}
 static void write32(uint8_t*p,uint32_t v){p[0]=v>>24;p[1]=v>>16;p[2]=v>>8;p[3]=v;}
 static err_t output(struct netif*n,struct pbuf*p,const ip4_addr_t*d){
@@ -45,13 +56,13 @@ static err_t received(void*arg,struct tcp_pcb*pcb,struct pbuf*p,err_t e){
  assert(pcb->netif_idx==netif_get_index(&wg));assert(p->tot_len==4);
  assert(tcp_write(pcb,p->payload,4,TCP_WRITE_FLAG_COPY)==ERR_OK);tcp_recved(pcb,4);pbuf_free(p);assert(tcp_output(pcb)==ERR_OK);return ERR_OK;
 }
-static err_t accept(void*arg,struct tcp_pcb*pcb,err_t e){(void)arg;assert(e==ERR_OK);accepted++;tcp_recv(pcb,received);return ERR_OK;}
+static err_t accept(void*arg,struct tcp_pcb*pcb,err_t e){if(e==ERR_MEM){oom_accepts++;assert(!pcb);if(arg)assert(tcp_close(arg)==ERR_OK);return ERR_MEM;}assert(e==ERR_OK);accepted++;tcp_recv(pcb,received);return ERR_OK;}
 static void input(struct netif*n,unsigned source_port,unsigned flags,uint32_t seq,uint32_t ack,unsigned data){
  struct pbuf*p=pbuf_alloc(PBUF_RAW,40+data,PBUF_RAM);assert(p);memset(p->payload,0,p->tot_len);uint8_t*b=p->payload;
  b[0]=0x45;b[2]=(40+data)>>8;b[3]=40+data;b[8]=64;b[9]=6;
  ip4_addr_t src;IP4_ADDR(&src,10,20,0,2);memcpy(b+12,&src.addr,4);memcpy(b+16,&netif_ip4_addr(&sta)->addr,4);
  b[20]=source_port>>8;b[21]=source_port;b[22]=target_port>>8;b[23]=target_port;write32(b+24,seq);write32(b+28,ack);
- b[32]=0x50;b[33]=flags;b[34]=0x40;if(data)memcpy(b+40,"echo",data);
+ b[32]=tcp_offset;b[33]=flags;b[34]=0x40;if(data)memcpy(b+40,"echo",data);
  uint16_t checksum=inet_chksum(b,20);memcpy(b+10,&checksum,2);
  assert(ip4_input(p,n)==ERR_OK);
 }
@@ -62,8 +73,13 @@ int main(void){
  IP4_ADDR(&ip,100,64,0,1);assert(netif_add(&wg,&ip,&mask,&gw,(void*)1,init,ip4_input));
  netif_set_up(&sta);netif_set_link_up(&sta);netif_set_up(&wg);netif_set_link_up(&wg);netif_set_default(&sta);
  struct tcp_pcb*pcb=tcp_new();assert(pcb&&tcp_bind(pcb,IP_ANY_TYPE,80)==ERR_OK);
- struct tcp_pcb*listener=tcp_listen_with_backlog(pcb,4);assert(listener);tcp_accept(listener,accept);
+ struct tcp_pcb*listener=tcp_listen_with_backlog(pcb,4);assert(listener);tcp_accept(listener,accept);tcp_arg(listener,listener);
  assert(listener->netif_idx==NETIF_NO_INDEX);
+ tcp_offset=0x40;input(&wg,39998,TCP_SYN,1,0,0);
+ assert(listener->netif_idx==NETIF_NO_INDEX&&!tcp_active_pcbs);tcp_offset=0x50;
+ fail_pcb=1;input(&wg,39999,TCP_SYN,1,0,0);fail_pcb=0;
+ assert(oom_accepts==1&&!tcp_listen_pcbs.listen_pcbs&&!tcp_active_pcbs);
+ pcb=tcp_new();assert(pcb&&tcp_bind(pcb,IP_ANY_TYPE,80)==ERR_OK);listener=tcp_listen_with_backlog(pcb,4);assert(listener);tcp_accept(listener,accept);via_sta=via_wg=0;
  input(&wg,40000,TCP_SYN,100,0,0);
  assert(via_wg==1&&!via_sta&&listener->netif_idx==NETIF_NO_INDEX);
  uint32_t ack=server_sequence+1;
@@ -91,11 +107,11 @@ with tempfile.TemporaryDirectory(prefix='tailnet-tcp-') as tmp:
  (p/'test.c').write_text(program)
  files=['core/ip.c','core/netif.c','core/pbuf.c','core/mem.c','core/memp.c','core/inet_chksum.c','core/def.c',
         'core/tcp.c','core/tcp_in.c','core/tcp_out.c','core/ipv4/ip4.c','core/ipv4/ip4_addr.c']
- flags=['-std=c11','-I',str(p),'-I',str(SDK/'src/include'),'-Wl,--wrap=tcp_input']
+ flags=['-std=c11','-I',str(p),'-I',str(ROOT/'main'),'-I',str(SDK/'src/include'),'-Wl,--wrap=tcp_input','-Wl,--wrap=memp_malloc']
  if os.environ.get('TAILNET_SANITIZE')=='1':flags+=['-fsanitize=address,undefined','-fno-omit-frame-pointer']
  binary=p/('test.exe' if os.name=='nt' else 'test')
  extra=[str(ROOT/'main/tailnet_tcp.c')]
- if os.environ.get('TAILNET_TCP_BASELINE')=='1':flags.remove('-Wl,--wrap=tcp_input');extra=[]
+ if os.environ.get('TAILNET_TCP_BASELINE')=='1':flags.remove('-Wl,--wrap=tcp_input');flags+=['-DTAILNET_TCP_BASELINE'];extra=[]
  subprocess.run([os.environ.get('CC','gcc'),*flags,str(p/'test.c'),*extra,
                  *(str(SDK/'src'/f) for f in files),'-o',str(binary)],check=True)
  subprocess.run([str(binary)],check=True,timeout=10)

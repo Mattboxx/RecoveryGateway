@@ -22,7 +22,7 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ### Fixed
 
 - Keep replies to local TCP services on the tunnel that accepted the connection,
-  without changing the listener's availability on LAN/AP or allocating flow state.
+  while retaining LAN/AP listener access, explicit bindings and low-memory handling.
 - Pick the closest usable DERP region on the first measurement, honor configured
   defaults, and leave regions removed or marked Avoid/STUN-only. Later changes
   use bounded hysteresis; existing stored settings are preserved. Adapted from

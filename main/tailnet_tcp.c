@@ -1,45 +1,65 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Mattboxx.
- * Keep replies to a tunnel-originated local TCP connection on that tunnel.
+ * Return local TCP replies through the authenticated tunnel input path.
  */
+#include "tailnet_tcp.h"
+#include <stdbool.h>
 #include "lwip/ip.h"
 #include "lwip/pbuf.h"
 #include "lwip/priv/tcp_priv.h"
 
-void __real_tcp_input(struct pbuf *p, struct netif *input);
+typedef struct {
+    ip4_addr_t local, remote;
+    struct netif *input;
+} reply_context_t;
+/* Only tcpip_thread accesses this stack-scoped hint. Not retained per flow. */
+static const reply_context_t *s_reply;
 
+struct netif *tailnet_tcp_reply_route(const ip4_addr_t *src, const ip4_addr_t *dst)
+{
+    const reply_context_t *r = s_reply;
+    return r && src && dst && ip4_addr_cmp(src, &r->local) &&
+        ip4_addr_cmp(dst, &r->remote) ? r->input : NULL;
+}
+
+void __real_tcp_input(struct pbuf *p, struct netif *input);
 void __wrap_tcp_input(struct pbuf *p, struct netif *input)
 {
     LWIP_ASSERT_CORE_LOCKED();
-    struct tcp_pcb_listen *chosen = NULL;
+    const reply_context_t *previous = s_reply;
+    reply_context_t reply;
     uint8_t header[20];
-    const ip_addr_t *destination = ip_current_dest_addr();
-    if (input && input->name[0] == 'w' && input->name[1] == 'g' &&
-        IP_IS_V4(destination) && p &&
-        pbuf_copy_partial(p, header, sizeof header, 0) == sizeof header &&
-        (header[13] & (TCP_SYN | TCP_ACK | TCP_RST | TCP_FIN)) == TCP_SYN) {
-        uint16_t port = ((uint16_t)header[2] << 8) | header[3];
-        for (struct tcp_pcb_listen *l = tcp_listen_pcbs.listen_pcbs; l; l = l->next) {
-            if (l->local_port != port ||
-                (l->netif_idx != NETIF_NO_INDEX && l->netif_idx != netif_get_index(input))) continue;
-            if (!IP_IS_ANY_TYPE_VAL(l->local_ip) && !IP_IS_V4_VAL(l->local_ip)) continue;
-            if (!ip_addr_isany_val(l->local_ip) && !ip_addr_cmp(&l->local_ip, destination)) continue;
-            if (!chosen || !ip_addr_isany_val(l->local_ip)) chosen = l;
-            if (!ip_addr_isany_val(l->local_ip)) break;
+    bool tunnel = input && input->name[0] == 'w' && input->name[1] == 'g' &&
+        IP_IS_V4(ip_current_dest_addr()) && IP_IS_V4(ip_current_src_addr());
+    bool syn = tunnel && p && pbuf_copy_partial(p, header, sizeof header, 0) == sizeof header &&
+        (header[13] & (TCP_SYN | TCP_ACK | TCP_RST | TCP_FIN)) == TCP_SYN;
+    uint16_t source_port = 0, destination_port = 0;
+    if (tunnel) {
+        reply = (reply_context_t){*ip_2_ip4(ip_current_dest_addr()),
+                                 *ip_2_ip4(ip_current_src_addr()), input};
+        if (syn) {
+            source_port = ((uint16_t)header[0] << 8) | header[1];
+            destination_port = ((uint16_t)header[2] << 8) | header[3];
         }
     }
-    if (chosen && chosen->netif_idx == NETIF_NO_INDEX) {
-        /* tcp_listen_input inherits this existing byte into the new PCB
-         * before its first SYN-ACK. Restore the shared listener immediately:
-         * LAN/AP accepts stay available. No extra per-flow table or heap.
-         * This runs wholly on tcpip_thread; SYN processing cannot concurrently
-         * close the listener. Existing explicitly bound listeners are kept.
-         * WireGuard source/policy and local firewall checks precede TCP input;
-         * this is return-path selection, never an authorization grant. */
-        chosen->netif_idx = netif_get_index(input);
-        __real_tcp_input(p, input);
-        chosen->netif_idx = NETIF_NO_INDEX;
-    } else {
-        __real_tcp_input(p, input);
+    /* Route the first SYN-ACK before a PCB can be pinned. Copies of the IP
+     * addresses outlive any pbuf freed inside tcp_input. Nested calls restore
+     * their previous scope; the shared listener is never modified. */
+    s_reply = tunnel ? &reply : NULL;
+    __real_tcp_input(p, input);
+    s_reply = previous;
+    if (!syn) return;
+    /* Inherit the input using the existing PCB byte for later asynchronous
+     * application writes. A low-memory accept callback may close/recreate a
+     * listener: retain no listener pointer across tcp_input. */
+    for (struct tcp_pcb *c = tcp_active_pcbs; c; c = c->next) {
+        if (c->state == SYN_RCVD && c->netif_idx == NETIF_NO_INDEX &&
+            c->local_port == destination_port && c->remote_port == source_port &&
+            IP_IS_V4_VAL(c->local_ip) && IP_IS_V4_VAL(c->remote_ip) &&
+            ip4_addr_cmp(ip_2_ip4(&c->local_ip), &reply.local) &&
+            ip4_addr_cmp(ip_2_ip4(&c->remote_ip), &reply.remote)) {
+            c->netif_idx = netif_get_index(input);
+            break;
+        }
     }
 }

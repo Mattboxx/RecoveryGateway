@@ -42,6 +42,7 @@
 #include "microlink.h"
 #include "tailscale_config.h"
 #include "tailnet_forward.h"
+#include "tailnet_tcp.h"
 #include "eth_uplink.h"
 #include "cell_uplink.h"
 #include "ping/ping_sock.h"
@@ -713,6 +714,10 @@ struct netif *__wrap_ip4_route_src_hook(const ip4_addr_t *src,
 static struct netif *route_src_hook(const ip4_addr_t *src, const ip4_addr_t *dest)
 {
     if (dest == NULL) return NULL;
+    /* Only the synchronous reply to the current tunnel TCP input. Do not
+     * send arbitrary locally originated control/DISCO sockets into routes. */
+    struct netif *reply = tailnet_tcp_reply_route(src, dest);
+    if (reply) return reply;
     uint32_t dst_hbo = lwip_ntohl(dest->addr);
     uint32_t src_hbo = (src != NULL) ? lwip_ntohl(src->addr) : 0;
 
