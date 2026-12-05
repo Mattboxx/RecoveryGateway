@@ -9,7 +9,12 @@ peer is noted as away and its packets go over one auxiliary connection to its
 home region, opened on demand and closed when idle, as the reference client
 does. This drives the actual away table, routing decision, open/close and
 maintenance, and the frame dispatch (PeerGone reasons, relay PING answered
-through the writer queue) with stubbed sockets and TLS.
+through the writer queue) with stubbed sockets and TLS. The PeerGone path is
+the routing with ML_DERP_AUX_BY_REGION off; with it on (the default) a peer
+whose netmap home region is another one goes there at once, because the
+relay reports a missing peer only for disco and drops a WireGuard handshake
+silently (the gateway's own handshakes toward such a peer never arrived).
+Both builds are compiled and driven.
 """
 import os
 from pathlib import Path
@@ -48,6 +53,10 @@ assert "atoi((char *)resp_buf + 9) != 101" in op
 disc = function('void ml_derp_disconnect(microlink_t *ml) {')
 assert 'derp_conn_close(&ml->derp_aux[s]);' in disc and 's < ML_DERP_AUX_N' in disc
 assert '#if defined(CONFIG_ML_DERP_AUX) && CONFIG_ML_DERP_AUX' in HDR
+assert '#if defined(CONFIG_ML_DERP_AUX_BY_REGION) && CONFIG_ML_DERP_AUX_BY_REGION\n#define ML_DERP_AUX_BY_REGION 1' in HDR
+KCONFIG = (ROOT / 'external/microlink/components/microlink/Kconfig').read_text(encoding='utf-8').replace('\r\n', '\n')
+kc = KCONFIG[KCONFIG.index('    config ML_DERP_AUX_BY_REGION\n'):]
+assert kc.index('default y') < kc.index('help') and 'depends on ML_DERP_AUX\n' in kc[:kc.index('help')]
 
 PROGRAM = r'''
 #include <assert.h>
@@ -103,11 +112,17 @@ static void route_derp_packet(microlink_t *ml,uint8_t *d,size_t l,const uint8_t 
 #define ML_DERP_AUX 1
 #define ML_DERP_AUX_N 2
 @@AUX@@
+#if ML_DERP_AUX_BY_REGION
+static int by_region(void);
+#endif
 @@DISPATCH@@
 static void key(uint8_t *k,int id){memset(k,0,32);k[0]=(uint8_t)id;k[31]=0x5a;}
 static void gone(microlink_t *ml,ml_derp_conn_t *c,int id,int reason){
     uint8_t *p=malloc(33);key(p,id);p[32]=(uint8_t)reason;dispatch_derp_frame(ml,c,0x08,(uint8_t[32]){0},p,reason<0?32:33);}
 int main(void){
+#if ML_DERP_AUX_BY_REGION
+    return by_region();
+#endif
     static microlink_t ml;static queue_t q;memset(&ml,0,sizeof ml);ml.derp_tx_queue=&q;
     ml.derp.sockfd=5;ml.derp.connected=true;ml.derp_home_region=1;
     for(int i=0;i<2;i++){ml.derp_aux[i].sockfd=-1;ml.derp_aux[i].rx_parked=true;}
@@ -227,18 +242,69 @@ int main(void){
     puts("PASS: actual relay routing: peers the home relay does not know reach their own region over up to two on-demand connections; free one first, then the idle one, bounded, no thrash, backoff, idle close");
     return 0;
 }
+#if ML_DERP_AUX_BY_REGION
+static int by_region(void){
+    static microlink_t ml;static queue_t q;memset(&ml,0,sizeof ml);ml.derp_tx_queue=&q;
+    ml.derp.sockfd=5;ml.derp.connected=true;ml.derp_home_region=1;
+    for(int i=0;i<2;i++){ml.derp_aux[i].sockfd=-1;ml.derp_aux[i].rx_parked=true;}
+    ml.derp_region_count=4;
+    for(int r=0;r<4;r++){ml.derp_regions[r].region_id=(uint16_t)(r+1);ml.derp_regions[r].node_count=1;
+        snprintf(ml.derp_regions[r].nodes[0].hostname,64,"derp%d",r+1);}
+    int regions[6]={0,1,2,3,4,0};
+    for(int i=1;i<=5;i++){key(ml.peers[i-1].public_key,i);ml.peers[i-1].derp_region=(uint16_t)regions[i];}
+    ml.peer_count=5;
+    uint8_t k1[32],k2[32],k3[32],k4[32],k5[32],k9[32];key(k1,1);key(k2,2);key(k3,3);key(k4,4);key(k5,5);key(k9,9);
+
+    /* Our region, unknown region, not in the table: home relay, nothing opened. */
+    assert(derp_conn_for(&ml,k1)==&ml.derp&&derp_conn_for(&ml,k5)==&ml.derp&&derp_conn_for(&ml,k9)==&ml.derp&&opens==0);
+    /* Homed elsewhere, nothing reported yet: its region at once (first handshake). */
+    assert(!s_away_any);
+    assert(derp_conn_for(&ml,k2)==&ml.derp_aux[0]&&opens==1&&!strcmp(opened_host,"derp2")&&opened_region==2&&!opened_home);
+    assert(derp_conn_for(&ml,k3)==&ml.derp_aux[1]&&opens==2&&opened_region==3);
+    assert(derp_conn_for(&ml,k2)==&ml.derp_aux[0]&&opens==2);                 /* reused */
+    /* A PeerGone for a peer of our own region does not move it. */
+    gone(&ml,&ml.derp,1,1);assert(derp_conn_for(&ml,k1)==&ml.derp);
+    /* Both busy with other regions: a third region falls back to home, no thrash. */
+    assert(derp_conn_for(&ml,k4)==&ml.derp&&opens==2&&closes==0);
+    /* The peer moved region in the netmap: it follows. */
+    ml.peers[1].derp_region=3;assert(derp_conn_for(&ml,k2)==&ml.derp_aux[1]&&opens==2);
+    ml.peers[1].derp_region=1;assert(derp_conn_for(&ml,k2)==&ml.derp);
+    /* Our home moved to the peer's region: home relay, and the auxiliary one is closed. */
+    ml.derp_home_region=3;assert(derp_conn_for(&ml,k3)==&ml.derp);
+    ml.derp_aux[1].rx_parked=true;derp_aux_maintain(&ml,fake_ms);assert(closes==1&&ml.derp_aux[1].sockfd<0);
+    ml.derp_home_region=1;
+    /* Region missing from the DERP map / failed connect: home, then a 30 s backoff. */
+    ml.peers[3].derp_region=7;fake_ms+=1;
+    assert(derp_conn_for(&ml,k4)==&ml.derp&&opens==2);
+    fake_ms+=1000;assert(derp_conn_for(&ml,k4)==&ml.derp&&opens==2);
+    ml.peers[3].derp_region=4;open_fail=1;fake_ms+=31000;
+    assert(derp_conn_for(&ml,k4)==&ml.derp&&opens==3&&opened_region==4);
+    fake_ms+=1000;assert(derp_conn_for(&ml,k4)==&ml.derp&&opens==3);           /* backing off */
+    open_fail=0;fake_ms+=30000;assert(derp_conn_for(&ml,k4)==&ml.derp_aux[1]&&opens==4);
+    /* Idle 60 s: closed; the next packet reopens it. */
+    fake_ms+=61000;ml.derp_aux[0].rx_parked=true;ml.derp_aux[1].rx_parked=true;derp_aux_maintain(&ml,fake_ms);
+    assert(ml.derp_aux[0].sockfd<0&&ml.derp_aux[1].sockfd<0);
+    assert(derp_conn_for(&ml,k2)==&ml.derp);                                    /* still region 1 */
+    ml.peers[1].derp_region=2;assert(derp_conn_for(&ml,k2)==&ml.derp_aux[0]&&opens==5);
+    assert(!crit);
+    puts("PASS: actual relay routing by netmap region: a peer homed elsewhere is reached through its region from the first packet, own/unknown region stays home, bounded, backoff, follows region changes");
+    return 0;
+}
+#endif
 '''
 with tempfile.TemporaryDirectory(prefix='derp-aux-') as tmp:
     c = Path(tmp) / 't.c'
     c.write_text(PROGRAM.replace('@@DEFINES@@', defines).replace('@@AUX@@', aux).replace('@@DISPATCH@@', dispatch),
                  encoding='utf-8')
-    exe = Path(tmp) / ('t.exe' if os.name == 'nt' else 't')
-    flags = ['-std=gnu11', '-Wall', '-Wextra', '-Werror', '-Wno-unused-function', '-Wno-unused-parameter', '-Wno-misleading-indentation']
-    if os.environ.get('POLICY_SANITIZE') == '1':
-        flags += ['-fsanitize=address,undefined', '-fno-omit-frame-pointer']
-    subprocess.run([os.environ.get('CC', 'gcc'), *flags, str(c), '-o', str(exe)], check=True)
-    out = subprocess.run([str(exe)], capture_output=True, text=True, timeout=60)
-    print(out.stdout.strip())
-    if out.returncode:
-        raise SystemExit(out.stderr[-2000:] or 'failed')
+    for mode in ('0', '1'):
+        exe = Path(tmp) / (f't{mode}.exe' if os.name == 'nt' else f't{mode}')
+        flags = ['-std=gnu11', '-Wall', '-Wextra', '-Werror', '-Wno-unused-function', '-Wno-unused-parameter',
+                 '-Wno-misleading-indentation', f'-DML_DERP_AUX_BY_REGION={mode}']
+        if os.environ.get('POLICY_SANITIZE') == '1':
+            flags += ['-fsanitize=address,undefined', '-fno-omit-frame-pointer']
+        subprocess.run([os.environ.get('CC', 'gcc'), *flags, str(c), '-o', str(exe)], check=True)
+        out = subprocess.run([str(exe)], capture_output=True, text=True, timeout=60)
+        print(out.stdout.strip())
+        if out.returncode:
+            raise SystemExit(out.stderr[-2000:] or 'failed')
 print('derp aux: cross-region peers reachable through their home relay')

@@ -1,5 +1,21 @@
 # Maintainer continuation
 
+## Current development: DERP region routing and optional PQ handshake (2026-12-05)
+
+Worktree `recoverygateway-derp-pq`, branch `feat/derp-pq-20261205` (parent and
+nested MicroLink), based on 3.1.4. Implemented: DERP sends to the peer's home
+region (`ML_DERP_AUX_BY_REGION`) and the optional hybrid post-quantum
+handshake (`CONFIG_ML_PQ_HYBRID`, setting `ts_pq_hs`, off by default). Host
+tests pass; see ADRs of 2026-12-05.
+
+Next, in order:
+1. Full offline validation (`validate_all.py --build --browser`).
+2. Board A via the lab runner: option off = no change (capver 131, no `wg_kem`
+   task, RAM floors); option on = handshake with the PC client (Tailscale
+   1.106.4), "PQ" in the peers table, ML-KEM time (`wg_kem_stats`), `wg_kem`
+   stack high-water, internal RAM floor ≥ 40 KB; DERP peer in another region.
+3. Only then a beta, with the owner's authorization.
+
 The active relay increment is generic UDP only: exact group/port preservation,
 no link-local forwarding or application-specific translation, lazy enabled-only
 PSRAM workspace, and versioned settings requiring review after migration.

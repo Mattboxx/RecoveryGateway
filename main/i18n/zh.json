@@ -2468,5 +2468,10 @@
  "SD card check failed": "SD 卡检查失败",
  "microSD: not checked": "microSD：未检查",
  "microSD: no usable card": "microSD：没有可用的卡",
- "Coredump: unavailable": "核心转储：不可用"
+ "Coredump: unavailable": "核心转储：不可用",
+ "Post-quantum handshake (experimental)": "后量子握手（实验性）",
+ "Adds ML-KEM-768 to the WireGuard handshake with peers that support it (recent Tailscale clients). Other peers keep the classic handshake. Each handshake takes longer and uses more memory. Applies after a restart.": "在与支持它的节点（较新的 Tailscale 客户端）进行 WireGuard 握手时加入 ML-KEM-768。其他节点保持经典握手。每次握手耗时更长、占用更多内存。重启后生效。",
+ "Not included in this firmware image.": "此固件镜像未包含该功能。",
+ "Session keys from a hybrid post-quantum handshake": "会话密钥来自混合后量子握手",
+ "Post-quantum handshake selected; no session from it yet": "已选择后量子握手；尚无由其建立的会话"
 }

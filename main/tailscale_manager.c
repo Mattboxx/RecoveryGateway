@@ -77,6 +77,7 @@ char* tailscale_advertise_routes = NULL;
 int32_t tailscale_advertise_exit_node = 0;
 int32_t tailscale_max_peers = 16;
 uint32_t tailscale_exit_node_ip = 0;
+int32_t tailscale_pq_handshake = 0;               /* Hybrid post-quantum WireGuard handshake (experimental, off by default; applies at restart). */
 int32_t tailscale_netcheck_override = 1;          /* Upstream 0.1.34: corrected concurrent STUN measurements and sticky region selection. Existing explicit ts_nc_ovr policy is retained. */
 int32_t tailscale_netcheck_threshold_ms = 10;     /* Later picks need 10 ms and one-third improvement; stored settings are preserved. */
 int32_t tailscale_control_loss_mode = CONTROL_LOSS_KEEP;
@@ -321,6 +322,9 @@ void tailscale_init(void)
     if (nvs_param_get_int("ts_exit_node", &v) == ESP_OK) {
         tailscale_exit_node_ip = (uint32_t)v;
     }
+    if (nvs_param_get_int("ts_pq_hs", &v) == ESP_OK) {
+        tailscale_pq_handshake = (v ? 1 : 0);
+    }
     if (nvs_param_get_int("ts_nc_ovr", &v) == ESP_OK) {
         tailscale_netcheck_override = (v ? 1 : 0);
     }
@@ -466,6 +470,7 @@ static esp_err_t tailscale_connect_locked(void)
         .netcheck_override_enabled = (tailscale_netcheck_override != 0),
         .netcheck_override_threshold_ms = (uint32_t)tailscale_netcheck_threshold_ms,
         .preferred_derp_region = (uint16_t)tailscale_default_derp_region,
+        .pq_handshake = (tailscale_pq_handshake != 0),
     };
 
     microlink_t *instance = microlink_init(&cfg);

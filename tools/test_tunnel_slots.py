@@ -87,6 +87,7 @@ typedef struct {
     enum {ML_PEER_ADD,ML_PEER_REMOVE,ML_PEER_UPDATE_ENDPOINT} action;
     uint8_t public_key[32];uint64_t node_id;bool has_node_id,has_online,online,has_endpoints,has_derp_region;
     int endpoint_count;struct {uint32_t ip;uint16_t port;bool is_ipv6;} endpoints[8];uint16_t derp_region;
+    bool has_cap,has_capmap,cap_no_hybrid;uint16_t cap;
 } ml_peer_update_t;
 static bool fail_alloc;
 void *peer_sync_test_alloc(size_t n){return fail_alloc?NULL:malloc(n);}

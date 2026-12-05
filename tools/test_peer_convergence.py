@@ -29,7 +29,10 @@ manager=(ML/'src/ml_wg_mgr.c').read_text(encoding='utf-8')
 internal=(ML/'include/microlink_internal.h').read_text(encoding='utf-8')
 start=internal.index('typedef struct {\n    enum {\n        ML_PEER_ADD,')
 update=internal[start:internal.index('} ml_peer_update_t;',start)+len('} ml_peer_update_t;')]
-parser=function(coord,'static uint32_t first_ipv4(const cJSON *addresses) {')+function(coord,'static bool parse_peers_from_map_response(') if 'static bool parse_peers_from_map_response(' in coord else function(coord,'static void parse_peers_from_map_response(')
+caps=function(coord,'static void parse_peer_caps(') if 'static void parse_peer_caps(' in coord else ''
+cap_macro=next(l for l in internal.splitlines() if l.startswith('#define ML_CAP_DISABLE_HYBRID')) if 'ML_CAP_DISABLE_HYBRID' in internal else ''
+apply_hybrid=function(manager,'static void peer_apply_hybrid(') if 'static void peer_apply_hybrid(' in manager else ''
+parser=caps+function(coord,'static uint32_t first_ipv4(const cJSON *addresses) {')+function(coord,'static bool parse_peers_from_map_response(') if 'static bool parse_peers_from_map_response(' in coord else function(coord,'static void parse_peers_from_map_response(')
 apply_map=function(coord,'static bool apply_peer_map(') if 'static bool apply_peer_map(' in coord else '''
 /* Baseline reproduction only: old coordinator had separate unguarded calls. */
 static bool apply_peer_map(microlink_t *ml,cJSON *map){if(!ml_policy_apply(map))return false;parse_peers_from_map_response(ml,map);return true;}
@@ -51,11 +54,12 @@ static void log_sink(const char *tag,const char *fmt,...){(void)tag;(void)fmt;}
 #define ESP_LOGE(...) log_sink(__VA_ARGS__)
 typedef uint8_t u8_t;
 typedef struct {uint32_t network;uint8_t prefix_len;} microlink_route_t;
-'''+update+r'''
+'''+cap_macro+'\n'+update+r'''
 typedef struct {
     bool active,online;uint8_t public_key[32],disco_key[32];char hostname[64];uint32_t vpn_ip;
     uint64_t node_id;int wg_peer_index,endpoint_count;uint16_t derp_region;
     struct {uint32_t ip;uint16_t port;bool is_ipv6;} endpoints[ML_MAX_ENDPOINTS];
+    uint16_t cap;bool cap_no_hybrid,hybrid;
 } ml_peer_t;
 typedef struct {ml_peer_update_t *items[256];unsigned head,tail;} queue;
 enum {ML_REG_STATE_OK=0,ML_REG_STATE_APPROVAL=4};
@@ -84,9 +88,16 @@ static int hex_to_bytes(const char *s,uint8_t *out,size_t n){
 static void microlink_ip_to_str(uint32_t ip,char *out){snprintf(out,16,"%u.%u.%u.%u",ip>>24,(ip>>16)&255,(ip>>8)&255,ip&255);}
 static void ml_peer_nvs_remove(const uint8_t *key){(void)key;cache_removes++;}
 static int wireguardif_remove_peer(struct netif *n,u8_t slot){(void)n;assert(slot<16);wg_removes++;return 0;}
+/* Hybrid-handshake sink: records what the manager asks of the WG peer. */
+#define ML_CTRL_PROTOCOL_VER_PQ 152
+#define ERR_OK 0
+static uint16_t ml_ctrl_capver=131;
+static int set_hybrid_calls,set_hybrid_fail;static bool wg_hybrid[16];
+static int wireguardif_peer_set_hybrid(struct netif *n,u8_t slot,bool on){(void)n;assert(slot<16);set_hybrid_calls++;
+    if(set_hybrid_fail)return -6;wg_hybrid[slot]=on;return ERR_OK;}
 '''
 
-finders=function(manager,'static int find_peer_by_key(')+function(manager,'static int find_peer_by_node_id(')
+finders=function(manager,'static int find_peer_by_key(')+function(manager,'static int find_peer_by_node_id(')+apply_hybrid
 SINK=r'''
 static void clock_from_control(const cJSON *m){(void)m;}   /* tested in test_tailnet_access */
 static void note_ping_request(microlink_t *ml,const cJSON *p){(void)ml;(void)p;}
@@ -102,6 +113,9 @@ static int add_peer(microlink_t *ml,const ml_peer_update_t *u){
     p->vpn_ip=u->vpn_ip;p->node_id=u->node_id;p->wg_peer_index=idx;
     p->endpoint_count=u->endpoint_count;memcpy(p->endpoints,u->endpoints,sizeof p->endpoints);p->derp_region=u->derp_region;
     if(u->has_online)p->online=u->online;
+    if(u->has_cap)p->cap=u->cap;
+    if(u->has_capmap)p->cap_no_hybrid=u->cap_no_hybrid;
+    p->hybrid=false;peer_apply_hybrid(ml,p);
     if(idx>=ml->peer_count)ml->peer_count=idx+1;return idx;
 }
 '''
@@ -270,6 +284,51 @@ static void disco_slot(void){
     fake_ms+=600;int i=slot_for_disco_key(&ml,dk);assert(i>=0&&ml.peers[i].node_id==17);
     puts("PASS: actual mailbox lookup: DISCO from an authorized peer without a slot installs it at once; strangers and bursts are bounded");
 }
+/* Hybrid handshake choice per peer (reference peerUsesHybridHandshakes):
+ * our capver 152, peer Cap >= 152, no disable cap; patches carry only what
+ * they hold. Real parser, mailbox merge and manager patch path. */
+static void apply_json(microlink_t *ml,const char *json){cJSON *m=cJSON_Parse(json);assert(m);assert(apply_peer_map(ml,m));cJSON_Delete(m);drain(ml);}
+static void caps(void){
+    microlink_t ml;queue q;seed(&ml,&q);int i=find_peer_by_node_id(&ml,2);assert(i>=0);
+    assert(!ml.peers[i].cap&&!ml.peers[i].hybrid&&set_hybrid_calls&&!wg_hybrid[ml.peers[i].wg_peer_index]); /* capver 131: classic */
+    ml_ctrl_capver=152;
+    cJSON *map=cJSON_Parse("{\"PeersChanged\":[]}");cJSON *p=peer_json(2,2);assert(cJSON_AddNumberToObject(p,"Cap",152));
+    assert(cJSON_AddItemToArray(cJSON_GetObjectItem(map,"PeersChanged"),p));assert(apply_peer_map(&ml,map));cJSON_Delete(map);drain(&ml);
+    i=find_peer_by_node_id(&ml,2);assert(ml.peers[i].cap==152&&ml.peers[i].hybrid&&wg_hybrid[ml.peers[i].wg_peer_index]);
+    /* Patch without Cap/CapMap: unchanged. Cap 0 in a patch is "not carried". */
+    apply_json(&ml,"{\"PeersChangedPatch\":[{\"NodeID\":2,\"Online\":true}]}");assert(ml.peers[i].hybrid&&ml.peers[i].cap==152);
+    apply_json(&ml,"{\"PeersChangedPatch\":[{\"NodeID\":2,\"Cap\":0}]}");assert(ml.peers[i].hybrid&&ml.peers[i].cap==152);
+    /* Disable cap via CapMap patch; an empty CapMap lifts it. */
+    apply_json(&ml,"{\"PeersChangedPatch\":[{\"NodeID\":2,\"CapMap\":{\"https://tailscale.com/cap/disable-hybrid-handshakes\":null}}]}");
+    assert(ml.peers[i].cap_no_hybrid&&!ml.peers[i].hybrid&&!wg_hybrid[ml.peers[i].wg_peer_index]);
+    apply_json(&ml,"{\"PeersChangedPatch\":[{\"NodeID\":2,\"CapMap\":{}}]}");assert(!ml.peers[i].cap_no_hybrid&&ml.peers[i].hybrid);
+    /* Older peer by patch; huge Cap clamps (still capable). */
+    apply_json(&ml,"{\"PeersChangedPatch\":[{\"NodeID\":2,\"Cap\":151}]}");assert(ml.peers[i].cap==151&&!ml.peers[i].hybrid);
+    apply_json(&ml,"{\"PeersChangedPatch\":[{\"NodeID\":2,\"Cap\":1e9}]}");assert(ml.peers[i].cap==65535&&ml.peers[i].hybrid);
+    /* A full node without Cap/CapMap resets both (absent = 0 / no cap). */
+    map=cJSON_Parse("{\"PeersChanged\":[]}");assert(cJSON_AddItemToArray(cJSON_GetObjectItem(map,"PeersChanged"),peer_json(2,2)));
+    assert(apply_peer_map(&ml,map));cJSON_Delete(map);drain(&ml);assert(!ml.peers[i].cap&&!ml.peers[i].cap_no_hybrid&&!ml.peers[i].hybrid);
+    /* Malformed Cap (string / negative) in a full node = 0. */
+    map=cJSON_Parse("{\"PeersChanged\":[]}");p=peer_json(2,2);assert(cJSON_AddStringToObject(p,"Cap","152"));
+    assert(cJSON_AddItemToArray(cJSON_GetObjectItem(map,"PeersChanged"),p));assert(apply_peer_map(&ml,map));cJSON_Delete(map);drain(&ml);
+    assert(!ml.peers[i].cap&&!ml.peers[i].hybrid);
+    apply_json(&ml,"{\"PeersChangedPatch\":[{\"NodeID\":2,\"Cap\":-5}]}");assert(!ml.peers[i].cap&&!ml.peers[i].hybrid);
+    /* Full node with Cap and the disable cap: classic. */
+    map=cJSON_Parse("{\"PeersChanged\":[]}");p=peer_json(2,2);assert(cJSON_AddNumberToObject(p,"Cap",200));
+    cJSON *cm=cJSON_AddObjectToObject(p,"CapMap");assert(cm&&cJSON_AddArrayToObject(cm,"https://tailscale.com/cap/disable-hybrid-handshakes"));
+    assert(cJSON_AddItemToArray(cJSON_GetObjectItem(map,"PeersChanged"),p));assert(apply_peer_map(&ml,map));cJSON_Delete(map);drain(&ml);
+    assert(ml.peers[i].cap==200&&ml.peers[i].cap_no_hybrid&&!ml.peers[i].hybrid);
+    /* Our option off (capver 131): a capable peer stays classic. */
+    apply_json(&ml,"{\"PeersChangedPatch\":[{\"NodeID\":2,\"CapMap\":{}}]}");assert(ml.peers[i].hybrid);
+    ml_ctrl_capver=131;apply_json(&ml,"{\"PeersChangedPatch\":[{\"NodeID\":2,\"Cap\":300}]}");assert(!ml.peers[i].hybrid&&!wg_hybrid[ml.peers[i].wg_peer_index]);
+    /* The WG layer refusing (image without it) leaves the peer classic. */
+    ml_ctrl_capver=152;set_hybrid_fail=1;apply_json(&ml,"{\"PeersChangedPatch\":[{\"NodeID\":2,\"Cap\":300}]}");assert(!ml.peers[i].hybrid);
+    set_hybrid_fail=0;ml_ctrl_capver=131;
+    /* The mailbox keeps the merged caps for a later (re)install. */
+    ml_peer_update_t u={.action=ML_PEER_UPDATE_ENDPOINT,.has_node_id=true,.node_id=2};assert(ml_peer_sync_resolve(&u));
+    assert(u.cap==300&&!u.cap_no_hybrid&&u.has_cap&&u.has_capmap);
+    puts("PASS: actual parser/mailbox/manager hybrid-handshake choice per peer: Cap and disable cap from full nodes and patches, malformed/absent values, capver gate, WG refusal (WG sink)");
+}
 static void mailbox_oom(void){
     microlink_t ml={0};queue q={0};ml.peer_update_queue=&q;ml.wg_netif=&ml;sync_fail=true;
     cJSON *map=full(0);assert(!apply_peer_map(&ml,map));cJSON_Delete(map);
@@ -278,7 +337,7 @@ static void mailbox_oom(void){
 }
 int main(int argc,char **argv){assert(argc==2);(void)key_a;(void)key_b;
     if(!strcmp(argv[1],"capacity"))capacity();else if(!strcmp(argv[1],"stale"))stale();else if(!strcmp(argv[1],"semantics"))semantics();
-    else if(!strcmp(argv[1],"metadata"))metadata();else if(!strcmp(argv[1],"mailbox-oom"))mailbox_oom();else if(!strcmp(argv[1],"large"))large();else if(!strcmp(argv[1],"rotation"))rotation();else if(!strcmp(argv[1],"disco-slot"))disco_slot();else faults();ml_policy_reset();free(sync_entries);sync_entries=NULL;
+    else if(!strcmp(argv[1],"metadata"))metadata();else if(!strcmp(argv[1],"mailbox-oom"))mailbox_oom();else if(!strcmp(argv[1],"large"))large();else if(!strcmp(argv[1],"rotation"))rotation();else if(!strcmp(argv[1],"disco-slot"))disco_slot();else if(!strcmp(argv[1],"caps"))caps();else faults();ml_policy_reset();free(sync_entries);sync_entries=NULL;
 }
 '''
 
@@ -299,7 +358,7 @@ with tempfile.TemporaryDirectory(prefix='peer-convergence-') as directory:
     binary=path/('test.exe' if os.name=='nt' else 'test')
     subprocess.run([os.environ.get('CC','gcc'),*flags,str(path/'test.c'),'-o',str(binary),*libs],check=True)
     errors=[]
-    for scenario in ('capacity','stale','faults','semantics','metadata','mailbox-oom','large','rotation','disco-slot'):
+    for scenario in ('capacity','stale','faults','semantics','metadata','mailbox-oom','large','rotation','disco-slot','caps'):
         with (path/'run.log').open('w+b') as log:
             try:subprocess.run([str(binary),scenario],check=True,timeout=45,stdout=log,stderr=subprocess.STDOUT)
             except (subprocess.CalledProcessError,subprocess.TimeoutExpired) as error:errors.append(str(error))

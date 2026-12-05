@@ -6,6 +6,20 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- Optional post-quantum WireGuard handshake (Tailscale → Post-quantum
+  handshake, experimental, off by default). When on, ML-KEM-768 is added to the
+  handshake with peers that support it (recent Tailscale clients); other peers
+  keep the classic handshake. The peers table marks post-quantum sessions with
+  "PQ". Applies after a restart.
+
+### Fixed
+
+- Peers homed in another DERP region are reached through their own region's
+  relay from the first packet. Before, handshakes sent through the home relay
+  could be dropped silently until the relay reported the peer missing.
+
 ## [3.1.4] - 2026-12-03
 
 ### Added

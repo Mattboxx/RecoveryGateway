@@ -2421,5 +2421,10 @@
  "SD card check failed": "Échec de la vérification de la carte SD",
  "microSD: not checked": "microSD : non vérifiée",
  "microSD: no usable card": "microSD : aucune carte utilisable",
- "Coredump: unavailable": "Vidage mémoire : indisponible"
+ "Coredump: unavailable": "Vidage mémoire : indisponible",
+ "Post-quantum handshake (experimental)": "Handshake post-quantique (expérimental)",
+ "Adds ML-KEM-768 to the WireGuard handshake with peers that support it (recent Tailscale clients). Other peers keep the classic handshake. Each handshake takes longer and uses more memory. Applies after a restart.": "Ajoute ML-KEM-768 au handshake WireGuard avec les pairs qui le prennent en charge (clients Tailscale récents). Les autres pairs gardent le handshake classique. Chaque handshake prend plus de temps et de mémoire. S'applique après un redémarrage.",
+ "Not included in this firmware image.": "Non inclus dans cette image du firmware.",
+ "Session keys from a hybrid post-quantum handshake": "Clés de session issues d'un handshake hybride post-quantique",
+ "Post-quantum handshake selected; no session from it yet": "Handshake post-quantique choisi ; pas encore de session"
 }

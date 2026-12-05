@@ -644,3 +644,48 @@ existing five-second cancellable measurement, map/path/epoch-aware cache, TLS
 worker ownership and policy engine. Do not copy upstream's longer probe budget
 or replace the dependency wholesale. The default later-change threshold becomes
 10 ms plus one-third improvement; an explicitly persisted threshold is retained.
+
+## DERP sends go to the peer's home region (2026-12-05)
+
+A DERP server answers "peer not here" only for disco frames. A WireGuard
+handshake sent through our home relay to a peer homed in another region is
+dropped without notice. The reference client writes to the relay of the peer's
+netmap region (`derpWriteChanForRegion`). With `ML_DERP_AUX_BY_REGION` (default
+on, needs `ML_DERP_AUX`), `derp_conn_for` now does the same at once, instead of
+waiting for a "peer gone" notice first. Limits stay as before: at most two
+auxiliary relays, each closed after 60 s idle, a failed connect backs off 30 s
+and the frame falls back to the home relay. Peers without a known region, or
+homed with us, use the home relay. Host test: `tools/test_derp_aux.py` (both
+settings; the old behavior fails the new scenario).
+
+## Optional hybrid post-quantum WireGuard handshake (2026-12-05)
+
+Tailscale's hybrid handshake (`Noise_IKhfs+psk2_25519+MLKEM768_ChaChaPoly_BLAKE2s`,
+1348-byte initiation, 1196-byte response, retry bit 31 of the type) is
+implemented in `wireguard_lwip` behind `CONFIG_ML_PQ_HYBRID` (built by default)
+and the runtime setting `ts_pq_hs` (off by default; applies at restart).
+
+- Off: capability version 131 as before, hybrid-length messages are dropped
+  before any processing, no KEM buffer or worker task is created.
+- On: capability version 152 is advertised. Per peer, as the reference decides
+  it: hybrid when the peer's `Cap` is at least 152 and its `CapMap` lacks
+  `https://tailscale.com/cap/disable-hybrid-handshakes`; otherwise classic. A
+  classic message from a hybrid peer, or the reverse, is refused, as the
+  reference does. Advertising 152 also declares the server-side behaviors of
+  capability versions 132–151; a real-control test is required before stable.
+- ML-KEM-768: vendored mlkem-native v2.1.0, portable C only (provenance in
+  `crypto/mlkem/README.md`); assembly back-ends may come later. Temporaries
+  live on the heap (PSRAM first), and the work runs on a lazily created
+  `wg_kem` task (6 KB stack, PSRAM first), because ML-KEM needs about 3 KB of
+  stack, measured on the host, and must not run on the TCP/IP stack. One
+  2400-byte decapsulation key per peer slot is allocated at first use and kept.
+- Known limits: peers restored from the NVS cache start classic until the map
+  gives their `Cap`; no DERP mirroring of retries (the reference's path-MTU
+  mitigation); ML-KEM timing and stack use on the ESP32-S3 are unmeasured.
+
+Host tests: `tools/test_wg_hybrid.py` (ML-KEM against the Python reference
+implementation, both handshake roles against an independent Python Noise
+implementation, mismatch/retry/tamper/replay/expiry, every allocation failure,
+two mutants, the capability-version gate) and the `caps` scenario of
+`tools/test_peer_convergence.py`. Real interop with a Tailscale client and
+hardware measurements are pending.
