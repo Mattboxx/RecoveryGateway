@@ -29,7 +29,8 @@ manager=(ML/'src/ml_wg_mgr.c').read_text(encoding='utf-8')
 internal=(ML/'include/microlink_internal.h').read_text(encoding='utf-8')
 start=internal.index('typedef struct {\n    enum {\n        ML_PEER_ADD,')
 update=internal[start:internal.index('} ml_peer_update_t;',start)+len('} ml_peer_update_t;')]
-caps=function(coord,'static void parse_peer_caps(') if 'static void parse_peer_caps(' in coord else ''
+caps_sig='static void parse_peer_caps(const cJSON *node, ml_peer_update_t *u, bool full) {'
+caps=function(coord,caps_sig) if caps_sig in coord else ''
 cap_macro=next(l for l in internal.splitlines() if l.startswith('#define ML_CAP_DISABLE_HYBRID')) if 'ML_CAP_DISABLE_HYBRID' in internal else ''
 apply_hybrid=function(manager,'static void peer_apply_hybrid(') if 'static void peer_apply_hybrid(' in manager else ''
 parser=caps+function(coord,'static uint32_t first_ipv4(const cJSON *addresses) {')+function(coord,'static bool parse_peers_from_map_response(') if 'static bool parse_peers_from_map_response(' in coord else function(coord,'static void parse_peers_from_map_response(')

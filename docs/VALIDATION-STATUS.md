@@ -7,6 +7,25 @@ Log JSON uses strict UTF-8 handling without resizing the capture buffers.
 Exact continuation and measured validation are in ignored
 `build/nat-multicast/CURRENT.md` and `RESUME.md`.
 
+## DERP region routing and optional PQ handshake (2026-12-05, not published)
+
+Source `2960271` (MicroLink `0a5c4aa`), ESP-IDF 5.5.3, `esp32-s3`; image
+hashes in ignored `build/development-derp-pq/2960271/RECORD.txt`. Flash 75.4 %,
+static RAM 18.4 %; the PQ code adds about 32 KB of flash and about 100 bytes of
+internal static RAM.
+
+- **Offline:** `validate_all.py --build --browser` 177/185. Afterwards, test-only
+  fixes made `peer_convergence` (prototype matched by the extractor) and
+  `development_plan` (F50/F51 rows) pass. `tailnet_sdk`, `tailnet_tcp`,
+  `mesh_relay_sdk` and `policy_reassembly_sdk` pass with the ESP-IDF 5.5.3 lwIP
+  tree. `first_boot` and `password_crypto` need the ESP-IDF 6.1 Mbed TLS tree,
+  which is not on this host: pending, unrelated to this change.
+- **Host-only (reference implementations, no device):** `test_wg_hybrid`,
+  the `caps` scenario of `test_peer_convergence`, `test_derp_aux` by region.
+- **Pending:** board A with the option off (no change) and on (interop with
+  Tailscale 1.106.4, ML-KEM time, `wg_kem` stack, RAM floor), a DERP peer homed
+  in another region, real control server with capability version 152.
+
 ## Current increment
 
 The source includes bounded multicast relay, accepted-subnet TCP tuple handling,
