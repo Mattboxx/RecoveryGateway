@@ -11,9 +11,11 @@ the tested version); 3.1.5 runs on board A (slot 1; 3.1.4 in slot 0).
 See VALIDATION-STATUS and the ADR amendment of 2026-12-06.
 
 Next, in order:
-1. After the owner reports the PR checks green: merge, create the v3.1.5
-   release (Latest) from `build/release-v3.1.5/assets`, dispatch Pages and
-   verify the live manifest and asset digests.
+1. Done 2026-12-06: PR 60 merged (b0d599e), v3.1.5 released as Latest
+   (9 assets, digests match), Pages live with the 3.1.5 installer (firmware
+   hash matches the tested image). MicroLink `mattboxx` and
+   `fix/reassembly-direction-isolation` fast-forwarded to the documented
+   source (f294863); notices PR follows.
 2. Further speed, measured first: NTT/inverse NTT/base multiplication in
    assembly (mlkem-native arith back-end; PIE SIMD would be the large win,
    with the largest risk).
