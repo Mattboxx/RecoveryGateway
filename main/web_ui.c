@@ -3591,6 +3591,12 @@ static esp_err_t tailscale_handler(httpd_req_t *req)
     cJSON_AddNumberToObject(settings, "max_peers",               tailscale_max_peers);
     cJSON_AddNumberToObject(settings, "default_derp_region",     tailscale_default_derp_region);
     cJSON_AddBoolToObject  (settings, "netcheck_override",       tailscale_netcheck_override != 0);
+    cJSON_AddBoolToObject  (settings, "pq_handshake",            tailscale_pq_handshake != 0);
+#if defined(CONFIG_ML_PQ_HYBRID) && CONFIG_ML_PQ_HYBRID
+    cJSON_AddBoolToObject  (settings, "pq_handshake_available",  true);
+#else
+    cJSON_AddBoolToObject  (settings, "pq_handshake_available",  false);
+#endif
     cJSON_AddNumberToObject(settings, "netcheck_threshold_ms",   tailscale_netcheck_threshold_ms);
     cJSON_AddStringToObject(settings, "control_loss_mode",       control_loss_mode_name(tailscale_control_loss_mode));
     cJSON_AddNumberToObject(settings, "control_loss_grace_s",    tailscale_control_loss_grace_s);
@@ -3701,6 +3707,39 @@ static esp_err_t tailscale_handler(httpd_req_t *req)
             }
         }
     }
+    /* Hybrid post-quantum handshake: ML-KEM-768 compute time per operation
+     * (milliseconds, one decimal) since boot; only once one has run. */
+    {
+        microlink_pq_stats_t pq;
+        if (microlink_get_pq_stats(tailscale_get_microlink(), &pq) == ESP_OK &&
+            (pq.keypair.count || pq.encaps.count || pq.decaps.count)) {
+            cJSON *pqj = cJSON_AddObjectToObject(runtime, "pq_kem");
+            const struct { const char *name; const microlink_pq_op_t *op; } ops[] = {
+                { "keypair", &pq.keypair }, { "encaps", &pq.encaps }, { "decaps", &pq.decaps } };
+            for (size_t i = 0; pqj && i < sizeof ops / sizeof ops[0]; i++) {
+                cJSON *o = cJSON_AddObjectToObject(pqj, ops[i].name);
+                if (!o) break;
+                cJSON_AddNumberToObject(o, "count",   ops[i].op->count);
+                cJSON_AddNumberToObject(o, "last_ms", ops[i].op->last_us / 100 / 10.0);
+                cJSON_AddNumberToObject(o, "avg_ms",  ops[i].op->avg_us  / 100 / 10.0);
+                cJSON_AddNumberToObject(o, "max_ms",  ops[i].op->max_us  / 100 / 10.0);
+                cJSON_AddNumberToObject(o, "min_ms",  ops[i].op->min_us  / 100 / 10.0);
+            }
+            if (pqj && pq.keccak_asm) {
+                cJSON_AddStringToObject(pqj, "keccak", pq.keccak_asm > 0 ? "assembly" : "c");
+                cJSON_AddNumberToObject(pqj, "keccak_cycles_c",   pq.keccak_cycles_c);
+                cJSON_AddNumberToObject(pqj, "keccak_cycles_asm", pq.keccak_cycles_asm);
+                cJSON_AddNumberToObject(pqj, "keccak_cycles_asm_int", pq.keccak_cycles_asm_int);
+                cJSON_AddNumberToObject(pqj, "gen_matrix_cycles", pq.bench_gen_matrix);
+                cJSON_AddNumberToObject(pqj, "ntt_cycles", pq.bench_ntt);
+                cJSON_AddNumberToObject(pqj, "invntt_cycles", pq.bench_invntt);
+            }
+            if (pqj) {
+                cJSON_AddNumberToObject(pqj, "spare_used", pq.spare_used);
+                cJSON_AddNumberToObject(pqj, "matrix_cache_hits", pq.matrix_hits);
+            }
+        }
+    }
     cJSON_AddStringToObject(runtime, "startup_error", tailscale_start_error() == ESP_OK ? "" : esp_err_to_name(tailscale_start_error()));
     cJSON_AddBoolToObject(runtime, "startup_retrying", tailscale_start_retrying());
     cJSON_AddItemToObject(root, "runtime", runtime);
@@ -3740,6 +3779,12 @@ static esp_err_t tailscale_handler(httpd_req_t *req)
             cJSON_AddBoolToObject  (p, "online",       ts_runtime_connected && pi.online);
             cJSON_AddBoolToObject  (p, "direct_path",  ts_runtime_connected && pi.direct_path);
             cJSON_AddBoolToObject  (p, "is_exit_node", pi.is_exit_node);
+            /* Hybrid post-quantum handshake chosen for this peer, and whether
+             * the current session actually came from one. */
+            if (pi.pq_handshake || pi.pq_session) {   /* option off: a session a peer started */
+                cJSON_AddBoolToObject(p, "pq_handshake", true);
+                cJSON_AddBoolToObject(p, "pq_session",   pi.pq_session);
+            }
             /* Peer's home DERP region — relevant when direct_path is false
              * (the region this peer is relayed through). Surface the id +
              * the human-readable city so the peers table can show
@@ -3946,6 +3991,7 @@ static esp_err_t tailscale_save_handler(httpd_req_t *req)
         const cJSON *bool_keys[][2] = {
             { cJSON_GetObjectItem(s, "advertise_ap"),      (void *)"ts_adv_ap" },
             { cJSON_GetObjectItem(s, "netcheck_override"), (void *)"ts_nc_ovr"  },
+            { cJSON_GetObjectItem(s, "pq_handshake"),      (void *)"ts_pq_hs"   },
             { cJSON_GetObjectItem(s, "lan_bypass"),        (void *)"ts_lan_bp"  },
             { cJSON_GetObjectItem(s, "accept_routes"),     (void *)"ts_acpt_rt" },
             { cJSON_GetObjectItem(s, "snat_subnet_routes"), (void *)"ts_snat_sr" },
@@ -4051,6 +4097,7 @@ static esp_err_t tailscale_save_handler(httpd_req_t *req)
             _TS_REFRESH_NUM ("default_derp_region",     tailscale_default_derp_region);
             _TS_REFRESH_NUM ("netcheck_threshold_ms",   tailscale_netcheck_threshold_ms);
             _TS_REFRESH_BOOL("netcheck_override",       tailscale_netcheck_override);
+            _TS_REFRESH_BOOL("pq_handshake",            tailscale_pq_handshake);
             _TS_REFRESH_BOOL("lan_bypass",              tailscale_lan_bypass);
             _TS_REFRESH_BOOL("accept_routes",           tailscale_accept_routes);
             _TS_REFRESH_BOOL("snat_subnet_routes",      tailscale_snat_subnet_routes);

@@ -3419,6 +3419,12 @@
             </label>
             <span class="form-hint">Masquerades tunnel&rarr;LAN traffic to this device's IP so upstream hosts can reply without a route back to the tailnet. On = works out of the box (Tailscale default for subnet routers). Off = the upstream router needs a static route (100.64.0.0/10 &rarr; this device).</span>
           </div>
+          <div class="form-group">
+            <label class="feature-switch">
+              <input type="checkbox" id="ts-pq-handshake"><span class="feature-switch-track" aria-hidden="true"></span><span>Post-quantum handshake</span>
+            </label>
+            <span class="form-hint" id="ts-pq-hint">Adds ML-KEM-768 to the WireGuard handshake with peers that support it (recent Tailscale clients). On by default; other peers keep the classic handshake. Each handshake takes a few milliseconds longer. When off, the board still answers peers that keep using it. Applies after a restart.</span>
+          </div>
 
           <div class="grid grid-cols-2">
             <div class="form-group">
@@ -9803,6 +9809,10 @@
           document.getElementById('ts-accept-routes').checked = !!s.accept_routes;
           document.getElementById('ts-lan-bypass').checked    = !!s.lan_bypass;
           document.getElementById('ts-snat').checked          = !!s.snat_subnet_routes;
+          var pqBox = document.getElementById('ts-pq-handshake');
+          pqBox.checked  = !!s.pq_handshake;
+          pqBox.disabled = s.pq_handshake_available === false && !s.pq_handshake;
+          if (s.pq_handshake_available === false) document.getElementById('ts-pq-hint').textContent = 'Not included in this firmware image.';
           document.getElementById('ts-loss-mode').value = s.control_loss_mode || 'keep';
           document.getElementById('ts-loss-grace').value = Math.max(1, Math.round((s.control_loss_grace_s || 300) / 60));
           updateLossGrace();
@@ -9959,6 +9969,10 @@
                 ? '<span class="text-muted">—</span>'
                 : (p.direct_path ? '<span class="text-success">direct</span>'
                                  : '<span class="text-warning">' + derpLabel + '</span>');
+              if (p.online && p.pq_handshake)
+                pathHtml += p.pq_session
+                  ? ' <span class="badge badge-info" title="Session keys from a hybrid post-quantum handshake">PQ</span>'
+                  : ' <span class="badge badge-neutral" title="Post-quantum handshake selected; no session from it yet">PQ…</span>';
               var routes = (p.subnet_routes || []).map(function (r) {
                 return escapeHtml(r.network) + '/' + r.prefix_len;
               }).join(', ') || '—';
@@ -10003,7 +10017,7 @@
     /* Dirty-track and wiring. */
     ['ts_enabled_on', 'ts-auth-key', 'ts-hostname', 'ts-login', 'ts-ipn-version', 'ts-adv-ap',
      'ts-routes', 'ts-accept-routes', 'ts-lan-bypass', 'ts-snat', 'ts-advertise-exit', 'ts-exit-node',
-     'ts-4via6-enabled', 'ts-4via6-lan', 'ts-4via6-site'
+     'ts-4via6-enabled', 'ts-4via6-lan', 'ts-4via6-site', 'ts-pq-handshake'
     ].forEach(function (id) {
       var el = document.getElementById(id);
       var ev = (el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'radio')
@@ -10235,6 +10249,7 @@
           accept_routes:     document.getElementById('ts-accept-routes').checked,
           lan_bypass:        document.getElementById('ts-lan-bypass').checked,
           snat_subnet_routes: document.getElementById('ts-snat').checked,
+          pq_handshake:      document.getElementById('ts-pq-handshake').checked,
           control_loss_mode: document.getElementById('ts-loss-mode').value,
           control_loss_grace_s: Math.min(1440, Math.max(1, parseInt(document.getElementById('ts-loss-grace').value, 10) || 5)) * 60,
           advertise_exit_node: document.getElementById('ts-advertise-exit').checked,

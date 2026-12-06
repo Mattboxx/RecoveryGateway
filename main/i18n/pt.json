@@ -2515,5 +2515,10 @@
  "☕ Support Csontikka": "☕ Apoiar Csontikka",
  "⚠ Danger Zone": "⚠ Zona de perigo",
  "✓ {}": "✓ {}",
- "✗ {} — {}": "✗ {} — {}"
+ "✗ {} — {}": "✗ {} — {}",
+ "Post-quantum handshake": "Handshake pós-quântico",
+ "Adds ML-KEM-768 to the WireGuard handshake with peers that support it (recent Tailscale clients). On by default; other peers keep the classic handshake. Each handshake takes a few milliseconds longer. When off, the board still answers peers that keep using it. Applies after a restart.": "Adiciona ML-KEM-768 ao handshake do WireGuard com os peers que o suportam (clientes Tailscale recentes). Ativado por padrão; os outros peers mantêm o handshake clássico. Cada handshake leva alguns milissegundos a mais. Desativado, a placa continua respondendo aos peers que ainda o usam. Aplica-se após reiniciar.",
+ "Not included in this firmware image.": "Não incluído nesta imagem de firmware.",
+ "Session keys from a hybrid post-quantum handshake": "Chaves de sessão de um handshake híbrido pós-quântico",
+ "Post-quantum handshake selected; no session from it yet": "Handshake pós-quântico selecionado; ainda sem sessão"
 }

@@ -88,13 +88,15 @@ int main(void) {
 ''')
 
 expiry = ''.join(function(wg, signature) for signature in (
-    'bool wireguard_keypair_expired(', 'void wireguard_destroy_handshake(',
+    'void wireguard_handshake_clear(', 'bool wireguard_keypair_expired(', 'void wireguard_destroy_handshake(',
     'void wireguard_expire_handshake(', 'void wireguard_expire_keys('))
 run('actual current/previous/next key expiration and abandoned handshake cleanup', r'''
 #define REJECT_AFTER_TIME 180
 #define REJECT_AFTER_MESSAGES (UINT64_MAX - 8192)
 struct wireguard_keypair {bool valid;uint32_t keypair_millis;uint64_t sending_counter;};
-struct handshake {bool valid;uint32_t created_millis;};
+#define WIREGUARD_KEM_DK_LEN 2400
+#define wireguard_handshake handshake
+struct handshake {bool valid;uint32_t created_millis;uint8_t *kem;};
 struct wireguard_peer {struct handshake *handshake;uint8_t handshake_mac1[16];bool handshake_mac1_valid;
  struct wireguard_keypair curr_keypair,prev_keypair,next_keypair;};
 static uint32_t now_ms=1000000;
@@ -107,11 +109,14 @@ int main(void){
  p.curr_keypair=(struct wireguard_keypair){true,now_ms-1000,0};
  p.prev_keypair=(struct wireguard_keypair){true,now_ms-181000,0};
  p.next_keypair=(struct wireguard_keypair){true,now_ms-1000,REJECT_AFTER_MESSAGES};
- hs=(struct handshake){true,now_ms-541000};
+ static uint8_t kem[WIREGUARD_KEM_DK_LEN];memset(kem,7,sizeof kem);
+ hs=(struct handshake){true,now_ms-541000,kem};
  memset(p.handshake_mac1,99,sizeof p.handshake_mac1);p.handshake_mac1_valid=true;
  wireguard_expire_keys(&p);
  assert(p.curr_keypair.valid&&!p.prev_keypair.valid&&!p.next_keypair.valid);
  assert(!p.handshake->valid&&!p.handshake_mac1_valid);
+ /* The hybrid handshake's ML-KEM key is zeroed, its buffer kept. */
+ assert(p.handshake->kem==kem);for(unsigned i=0;i<sizeof kem;i++)assert(!kem[i]);
  for(unsigned i=0;i<sizeof p.handshake_mac1;i++)assert(!p.handshake_mac1[i]);
 }
 ''')

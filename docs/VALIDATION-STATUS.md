@@ -7,6 +7,65 @@ Log JSON uses strict UTF-8 handling without resizing the capture buffers.
 Exact continuation and measured validation are in ignored
 `build/nat-multicast/CURRENT.md` and `RESUME.md`.
 
+## DERP region routing and optional PQ handshake (2026-12-05, not published)
+
+Source `2960271` (MicroLink `0a5c4aa`), ESP-IDF 5.5.3, `esp32-s3`; image
+hashes in ignored `build/development-derp-pq/2960271/RECORD.txt`. Flash 75.4 %,
+static RAM 18.4 %; the PQ code adds about 32 KB of flash and about 100 bytes of
+internal static RAM.
+
+- **Offline:** `validate_all.py --build --browser` 177/185. Afterwards, test-only
+  fixes made `peer_convergence` (prototype matched by the extractor) and
+  `development_plan` (F50/F51 rows) pass. `tailnet_sdk`, `tailnet_tcp`,
+  `mesh_relay_sdk` and `policy_reassembly_sdk` pass with the ESP-IDF 5.5.3 lwIP
+  tree. `first_boot` and `password_crypto` need the ESP-IDF 6.1 Mbed TLS tree,
+  which is not on this host: pending, unrelated to this change.
+- **Host-only (reference implementations, no device):** `test_wg_hybrid`,
+  the `caps` scenario of `test_peer_convergence`, `test_derp_aux` by region.
+- **Pending:** board A with the option off (no change) and on (interop with
+  Tailscale 1.106.4, ML-KEM time, `wg_kem` stack, RAM floor), a DERP peer homed
+  in another region, real control server with capability version 152.
+
+### Board A, 2026-12-05/06 (3.1.5-dev.1 to dev.4, OTA slot 1, 3.1.4 kept in slot 0)
+
+- **On (dev.1/dev.2):** hybrid sessions with Tailscale 1.106.4 on Windows
+  (direct), an iPhone (direct) and a peer through DERP; `tailscale ping` 4 ms,
+  HTTP over the tunnel 200; 6-minute ping 360/360, average 6 ms, maximum 105 ms.
+  ML-KEM with C Keccak: key pair 5.7 ms (max 7.7), encapsulation 6.0 ms (6.6),
+  decapsulation 6.9 ms (7.8); Keccak permutation 25 307 cycles in C, 16 052 in
+  the first assembly version (self-check passed on the device); internal RAM
+  free 45.9 KB.
+- **Off (dev.2, strict):** FAIL. The control server kept `Cap` 152 (> 9 min);
+  tunnel HTTP/ICMP 100 % lost. 3.1.4 booted from slot 0 failed the same way.
+- **Off (dev.3, follow mode):** tunnel HTTP 200 within ~30 s of boot; ping
+  20/20, average 7 ms.
+- **dev.4–dev.7** (default on, scheduled assembly Keccak: 13 204 instructions,
+  no load-use stalls in the host model): Keccak permutation 13 251 cycles on
+  the device (C 25 295; the same with the state in internal RAM, so PSRAM
+  placement does not matter), fastest of 16 runs. Follow mode (stored off):
+  all three online peers on hybrid sessions. On (dev.6): tunnel up at boot,
+  5-minute ping 300/300, average 8 ms, maximum 111 ms.
+- **Where the time goes (dev.7, 240 MHz):** Keccak permutations per operation
+  43 (key pair), 44 (encapsulation), 53 (decapsulation), i.e. 2.4–2.9 ms;
+  matrix generation 430 k cycles (1.8 ms, mostly Keccak); NTT 20 k, inverse
+  NTT 38 k cycles. Minimum wall time per operation (includes preemption):
+  key pair 5.6 ms (background, priority 2), encapsulation 5.0 ms,
+  decapsulation 5.9 ms (dev.2 with C Keccak: averages 5.7 / 6.0 / 6.9 ms).
+- **dev.8:** the spare pair's transposed matrix is precomputed in the
+  background, removing the matrix generation (~1.8 ms) from the initiator's
+  decapsulation. Measured with dev.9: 18 of 18 spare pairs used with a cache
+  hit; decapsulation min 4.2 ms (dev.7: 5.9 ms), encapsulation min 4.9 ms,
+  key pair min 5.5 ms (background task).
+- **dev.9:** Keccak permutation in 12 894 instructions, measured 12 951 cycles
+  (C: 25 295; same with the state in internal RAM). Three online peers on
+  hybrid sessions.
+- **3.1.5 (8a193dc):** offline campaign on dev.9 plus targeted reruns after
+  the version change: all drivers PASS (eight SDK/host-crypto drivers needed
+  the correct `LWIP_SOURCE`/`MBEDTLS_DIR` and were rerun). Flashed to board A
+  slot 1 (3.1.4 kept in slot 0): tunnel up about 40 s after reset, HTTP over
+  the tunnel 200, five-minute ping soak 300/300 (avg 8 ms, max 129 ms). Host and mock
+  results do not replace multi-client, long-soak or physical NVS/OTA gates.
+
 ## Current increment
 
 The source includes bounded multicast relay, accepted-subnet TCP tuple handling,

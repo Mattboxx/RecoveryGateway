@@ -36,7 +36,7 @@ set -eu
 apt-get update > /work/build/setup.log 2>&1
 DEBIAN_FRONTEND=noninteractive apt-get install -y gcc git python3 python3-venv pkg-config libcjson-dev >> /work/build/setup.log 2>&1
 python3 -m venv /tmp/qa-python
-/tmp/qa-python/bin/pip install PyYAML==6.0.2 cryptography==44.0.2 >> /work/build/setup.log 2>&1
+/tmp/qa-python/bin/pip install PyYAML==6.0.2 cryptography==50.0.0 >> /work/build/setup.log 2>&1
 cd /tmp
 git clone --bare --quiet /work/build/root.bundle /tmp/qa-root.git
 git --git-dir=/tmp/qa-root.git config core.bare false

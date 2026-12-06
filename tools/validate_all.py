@@ -14,14 +14,14 @@ import sys
 
 ROOT=Path(__file__).resolve().parents[1]
 DRIVERS='release_packaging device_session feature_preservation upstream_033 upstream_038 ntfy_stack ntfy_logic ntfy_transport ntfy_stream snmp_codec route_hook netif_hooks runtime_recovery portmap forwarding_transactions web_port tailnet_filter tailnet_state tailnet_api tailnet_core tailnet_sdk peer_dns ota_remote gateway_operations tailnet_authorization peer_convergence policy_protocols policy_reassembly policy_reassembly_sdk ops_core ops_api service_lease health_monitor development_plan candidate_observer'.split()
-DRIVERS+=['json_guard','service_transfer','service_retry','capabilities','mqtt_discovery','web_security','config_profiles','service_check','mqtt_state','eth_uplink','mqtt_commands','cell_uplink','cell_quota','ap_traffic','web_access','usb_port','usb_session','layout_migration','storage_store','history_snapshot','tailnet_names','notify_channels','ddns','throughput','reg_auth','tunnel_slots','wg_allowed_ips','tailnet_identity','tailnet_access','ctrl_addr_cache','peer_nvs_writes','noise_upgrade','derp_aux','wg_tcpip_send','tailnet_leave','log_time','lan_sources','ml_udp_tcpip']
+DRIVERS+=['json_guard','service_transfer','service_retry','capabilities','mqtt_discovery','web_security','config_profiles','service_check','mqtt_state','eth_uplink','mqtt_commands','cell_uplink','cell_quota','ap_traffic','web_access','usb_port','usb_session','layout_migration','storage_store','history_snapshot','tailnet_names','notify_channels','ddns','throughput','reg_auth','tunnel_slots','wg_allowed_ips','tailnet_identity','tailnet_access','ctrl_addr_cache','peer_nvs_writes','noise_upgrade','derp_aux','wg_hybrid','wg_tcpip_send','tailnet_leave','log_time','lan_sources','ml_udp_tcpip']
 DRIVERS+=['soak_serial']
 DRIVERS+=['lab_echo']
 DRIVERS+=['gateway_benchmark']
 DRIVERS+=['dhcps_dns','fourvia6_flows']
 # wg_rx_owned / wg_rx_sdk test the RX-ownership experiment (MicroLink branch
 # perf/owned-rx-pbuf-20261029); dev.3 leaves that change out (no measured gain).
-DRIVERS+=['wg_crypto_hotloop','ml_perf','wg_crypto_diff','wg_mgr_wake','poly1305_xtensa','chacha20_xtensa','forward_drop_counters','web_idle','build_identity','web_transfer','sdlog_memory_sink','sdlog_probe','derp_selection','tailnet_tcp','mesh_relay','mesh_relay_lifecycle','mesh_relay_runtime','mesh_relay_sdk','tailnet_event_text','control_loss_setting','tls_distrust','wg_rx_path','coord_session_end','derp_frame_read','stun_parse','dns_relay_upstream','wg_log_rate','fast_chksum','x25519','derp_rx_wait','wg_handshake','x25519_xtensa','x25519_pie','x25519_control','boot_timeline','netcheck_budget','notify_text','telegram_commands','tailnet_dns']
+DRIVERS+=['wg_crypto_hotloop','ml_perf','wg_crypto_diff','wg_mgr_wake','poly1305_xtensa','chacha20_xtensa','forward_drop_counters','web_idle','build_identity','web_transfer','sdlog_memory_sink','sdlog_probe','derp_selection','tailnet_tcp','mesh_relay','mesh_relay_lifecycle','mesh_relay_runtime','mesh_relay_sdk','tailnet_event_text','control_loss_setting','tls_distrust','wg_rx_path','coord_session_end','derp_frame_read','stun_parse','dns_relay_upstream','wg_log_rate','fast_chksum','x25519','derp_rx_wait','wg_handshake','x25519_xtensa','x25519_pie','x25519_control','boot_timeline','netcheck_budget','notify_text','telegram_commands','tailnet_dns','keccak_xtensa']
 DRIVERS+=['coord_recovery']
 DRIVERS+=['lab_cleanup']
 DRIVERS+=['candidate_ota_guard']
@@ -176,6 +176,7 @@ def main():
         run('settings-search',['node','tools/test_settings_search.cjs'])
         run('network-ap-ui',['node','tools/test_network_ap_ui.cjs'])
         run('mesh-relay-ui',['node','tools/test_mesh_relay_ui.cjs'])
+        run('pq-ui',['node','tools/test_pq_ui.cjs'])
         run('setup-crypto',['node','tools/test_setup_crypto.cjs'])
         run('first-boot-ui',['node','tools/test_first_boot_ui.cjs'],900)
         run('site-browser',['node','tools/test_site_browser.cjs'],600)

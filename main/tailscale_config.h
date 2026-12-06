@@ -27,6 +27,7 @@ extern char* tailscale_advertise_routes; // Newline-separated CIDRs (e.g. "192.1
 extern int32_t tailscale_advertise_exit_node; // 1 = advertise 0.0.0.0/0 + ::/0 and provide IPv4 Internet egress
 extern int32_t tailscale_max_peers;      // Active WG tunnels (microlink default 16, range 1..64)
 extern uint32_t tailscale_exit_node_ip;  // VPN IP (host byte order) of selected exit node; 0 = none
+extern int32_t tailscale_pq_handshake;            // 1 (default, also when the key is absent) = hybrid post-quantum WireGuard handshake with capable peers (applies at restart)
 extern int32_t tailscale_netcheck_override;       // 1 = let netcheck override the chosen default region, 0 = always stay on default
 /* Control-plane loss: CONTROL_LOSS_* mode (0 keep = like the official client)
  * and the bounded-mode grace in seconds; applied live to ml_policy. */
