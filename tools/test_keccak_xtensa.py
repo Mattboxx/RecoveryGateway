@@ -135,7 +135,7 @@ def run_asm(source, lanes, frame):
         assert steps < 100000
         # LX7 load-use interlock: the instruction right after an l32i stalls
         # if it reads the loaded register (stores read their data register).
-        reads = ops[1:] if name not in ('s32i', 'bnez') else ops[:2]
+        reads = ops[1:] if name not in ('s32i', 'bnez', 'bne') else ops[:2]
         if name in ('movi', 'ssai', 'entry', 'retw'):
             reads = []
         if loaded is not None and loaded in reads:
@@ -143,7 +143,7 @@ def run_asm(source, lanes, frame):
         loaded = ops[0] if name == 'l32i' else None
         if name == 'entry':
             assert reg(ops[0]) == 1 and int(ops[1]) == frame and a[1] == sp and not entered
-            assert frame % 8 == 0
+            assert frame % 16 == 0, 'stack frame not 16-byte aligned (ABI)'
             entered = True
             a[1] = sp - frame
         elif name == 'retw':
@@ -188,6 +188,9 @@ def run_asm(source, lanes, frame):
         elif name == 'bnez':
             if a[reg(ops[0])] != 0:
                 pc = labels[ops[1]]
+        elif name == 'bne':
+            if a[reg(ops[0])] != a[reg(ops[1])]:
+                pc = labels[ops[2]]
         else:
             raise AssertionError(f'instruction not modelled: {name}')
         assert a[0] == ra or name == 'entry', 'a0 modified'
@@ -228,20 +231,27 @@ def main():
     ok, (steps, stalls) = check(source, gen.FRAME)
     assert ok, f'assembly disagrees with the reference or stalls ({stalls})'
     # Budget regression guards (the device measures the cycles): the first
-    # version ran 13780 instructions with ~2.3k load-use stalls.
+    # version ran 13780 instructions with ~2.3k load-use stalls; 12894 since D[0] stays in registers, no loop counter and a shared SAR.
     assert stalls == 0, f'{stalls} load-use stalls per permutation'
-    assert steps <= 13300, f'{steps} instructions per permutation'
+    assert steps <= 12894, f'{steps} instructions per permutation'
     # Mutants: each must be rejected (wrong output or an interpreter check).
+    def lane_offset(s, marker, delta):
+        """Shift the first state load after a lane marker by delta bytes."""
+        i = s.index(marker)
+        m = re.compile(r'(l32i    a\d+, a2, )(\d+)').search(s, i)
+        return s[:m.start(2)] + str(int(m.group(2)) + delta) + s[m.end(2):]
+
     mutants = {
         'rotation off by one': lambda s: s.replace('    ssai    31\n', '    ssai    30\n', 1),
         'chi with OR': lambda s: s.replace('    and     ', '    or      ', 1),
-        'iota skipped': lambda s: re.sub(r'    xor     (a\d+), \1, (a\d+)\n(    l32i    \2, a3, 4\n)', r'\3', s, count=1),
+        'iota skipped': lambda s: re.sub(r'(/\* iota \*/\n)    xor     [^\n]*\n', r'\1', s, count=1),
         'theta wrong direction': lambda s: re.sub(r'src     a14, (a\d+), (a\d+)\n    src     a15',
                                                   r'src     a14, \2, \1\n    src     a15', s, count=1),
-        'pi lane swapped': lambda s: s.replace('l32i    a4, a2, 0\n    l32i    a5, a2, 4\n    l32i    a6, a1, 200',
-                                               'l32i    a4, a2, 8\n    l32i    a5, a2, 4\n    l32i    a6, a1, 200', 1),
+        'pi lane swapped': lambda s: lane_offset(s, '/* lane 1,1 */', 8),
         'load-use stall': lambda s: s.replace('    l32i    a15, a2, 160\n    xor     a4, a4, a14\n',
                                               '    xor     a4, a4, a14\n    l32i    a15, a2, 160\n', 1),
+        'one round pair short': lambda s: s.replace('    addi    a14, a14, 96\n', '    addi    a14, a14, 80\n', 1),
+        'shared SAR wrong': lambda s: re.sub(r'(/\* lane 1,0 \*/\n(?:    [^\n]*\n){6})', r'\1    ssai    30\n', s, count=1),
     }
     caught = 0
     for label, mutate in mutants.items():

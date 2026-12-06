@@ -3724,7 +3724,6 @@ static esp_err_t tailscale_handler(httpd_req_t *req)
                 cJSON_AddNumberToObject(o, "avg_ms",  ops[i].op->avg_us  / 100 / 10.0);
                 cJSON_AddNumberToObject(o, "max_ms",  ops[i].op->max_us  / 100 / 10.0);
                 cJSON_AddNumberToObject(o, "min_ms",  ops[i].op->min_us  / 100 / 10.0);
-                if (ops[i].op->perms) cJSON_AddNumberToObject(o, "keccak_perms", ops[i].op->perms);
             }
             if (pqj && pq.keccak_asm) {
                 cJSON_AddStringToObject(pqj, "keccak", pq.keccak_asm > 0 ? "assembly" : "c");
