@@ -6,6 +6,8 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [3.1.6] - 2026-12-06
+
 ### Fixed
 
 - After an update that turns the post-quantum handshake on, a Tailscale

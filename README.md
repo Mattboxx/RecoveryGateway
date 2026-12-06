@@ -75,7 +75,19 @@ configuration, peers and measurements. Open an image for the full view.
 
 [Browse the gallery](https://mattboxx.github.io/RecoveryGateway/screenshots/) for mobile, first boot, recovery, alerts, firewall and diagnostics.
 
-## What's new in Firmware 3.1.5
+## What's new in Firmware 3.1.6
+
+- **Connections right after the update to post-quantum.** A Tailscale client
+  that still saw the gateway's old capability could not connect until it
+  reconnected to Tailscale. The gateway now answers a handshake of either
+  kind from a known peer; its own handshakes stay post-quantum with peers that
+  support it.
+- **More reliable updates from GitHub.** Slow links get up to 10 minutes for
+  the download (a download that stalls for 30 s still stops); a transient
+  failure is retried once automatically, still verified against the release's
+  SHA-256; every failed attempt and its reason are kept in the event history.
+
+### Also in 3.1.5
 
 - **Post-quantum Tailnet connections.** The gateway supports Tailscale's
   hybrid post-quantum WireGuard handshake: ML-KEM-768 is added to the
