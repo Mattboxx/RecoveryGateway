@@ -6,18 +6,20 @@ Worktree `recoverygateway-derp-pq`, branch `feat/derp-pq-20261205` (parent and
 nested MicroLink), based on 3.1.4. Implemented: DERP sends to the peer's home
 region (`ML_DERP_AUX_BY_REGION`) and the optional hybrid post-quantum
 handshake (`CONFIG_ML_PQ_HYBRID`, setting `ts_pq_hs`, now ON by default,
-follow mode when off). 3.1.5-dev.4 runs on board A (slot 1; 3.1.4 in slot 0).
+follow mode when off). Released as 3.1.5 (owner request 2026-12-06: publish
+the tested version); 3.1.5 runs on board A (slot 1; 3.1.4 in slot 0).
 See VALIDATION-STATUS and the ADR amendment of 2026-12-06.
 
 Next, in order:
-1. With an authenticated web session on board A (dev.8): read
-   `runtime.pq_kem` (`matrix_cache_hits`, decapsulation `min_ms`) after a few
-   board-initiated handshakes.
+1. After the owner reports the PR checks green: merge, create the v3.1.5
+   release (Latest) from `build/release-v3.1.5/assets`, dispatch Pages and
+   verify the live manifest and asset digests.
 2. Further speed, measured first: NTT/inverse NTT/base multiplication in
    assembly (mlkem-native arith back-end; PIE SIMD would be the large win,
-   with the largest risk); a Keccak round with fewer D loads.
-3. Full offline validation (`validate_all.py --build --browser`).
-4. Only then a beta, with the owner's authorization.
+   with the largest risk).
+3. Validation environment note: `LWIP_SOURCE` is the SDK's
+   `components/lwip/lwip` directory; `first_boot`/`password_crypto` need
+   `MBEDTLS_DIR` (IDF 6.1 Mbed TLS tree) or they fail before testing.
 
 The active relay increment is generic UDP only: exact group/port preservation,
 no link-local forwarding or application-specific translation, lazy enabled-only

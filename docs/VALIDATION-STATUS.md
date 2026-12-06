@@ -53,7 +53,18 @@ internal static RAM.
   decapsulation 5.9 ms (dev.2 with C Keccak: averages 5.7 / 6.0 / 6.9 ms).
 - **dev.8:** the spare pair's transposed matrix is precomputed in the
   background, removing the matrix generation (~1.8 ms) from the initiator's
-  decapsulation; device measurement pending.
+  decapsulation. Measured with dev.9: 18 of 18 spare pairs used with a cache
+  hit; decapsulation min 4.2 ms (dev.7: 5.9 ms), encapsulation min 4.9 ms,
+  key pair min 5.5 ms (background task).
+- **dev.9:** Keccak permutation in 12 894 instructions, measured 12 951 cycles
+  (C: 25 295; same with the state in internal RAM). Three online peers on
+  hybrid sessions.
+- **3.1.5 (8a193dc):** offline campaign on dev.9 plus targeted reruns after
+  the version change: all drivers PASS (eight SDK/host-crypto drivers needed
+  the correct `LWIP_SOURCE`/`MBEDTLS_DIR` and were rerun). Flashed to board A
+  slot 1 (3.1.4 kept in slot 0): tunnel up about 40 s after reset, HTTP over
+  the tunnel 200, five-minute ping soak 300/300 (avg 8 ms, max 129 ms). Host and mock
+  results do not replace multi-client, long-soak or physical NVS/OTA gates.
 
 ## Current increment
 
