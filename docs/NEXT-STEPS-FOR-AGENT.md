@@ -13,10 +13,15 @@ See VALIDATION-STATUS and the ADR amendment of 2026-12-06.
 Next, in order:
 1. Done 2026-12-06: PR 60 merged (b0d599e), v3.1.5 released as Latest
    (9 assets, digests match), Pages live with the 3.1.5 installer (firmware
-   hash matches the tested image). MicroLink `mattboxx` and
-   `fix/reassembly-direction-isolation` fast-forwarded to the documented
-   source (f294863); notices PR follows.
-2. Further speed, measured first: NTT/inverse NTT/base multiplication in
+   hash matches the tested image). MicroLink `mattboxx` fast-forwarded to
+   the documented source (f294863); notices PR follows. With 3.1.6, `mattboxx`
+   is MicroLink's only release branch (`.gitmodules` tracks it); merged and
+   superseded branches are deleted from both repositories.
+2. 3.1.6 (branch `feat/pq-stale-peer-316`, local): responders accept either
+   handshake kind from known peers; GitHub updates get a 600 s limit, one
+   retry after transient failures and failure reasons in history. Before a
+   release: full offline campaign, then PR, owner-reported CI.
+3. Further speed, measured first: NTT/inverse NTT/base multiplication in
    assembly (mlkem-native arith back-end; PIE SIMD would be the large win,
    with the largest risk).
 3. Validation environment note: `LWIP_SOURCE` is the SDK's

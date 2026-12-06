@@ -6,6 +6,23 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [3.1.6] - 2026-12-06
+
+### Fixed
+
+- After an update that turns the post-quantum handshake on, a Tailscale
+  client that still sees the gateway's old capability could not connect until
+  it reconnected to Tailscale. The gateway now answers a handshake of either
+  kind from a known peer; its own handshakes stay post-quantum with peers
+  that support it.
+- Updates from GitHub could fail on slow links: the whole download had to
+  finish within 3 minutes (a 2.7 MB image took about 70 s on a good Wi-Fi
+  link). The limit is now 10 minutes; a download that stalls for 30 s still
+  stops. A transient failure (network, TLS, timeout, flash write, damaged
+  transfer) is retried once automatically from the start, still checked
+  against the release's SHA-256; a rejected image is never retried. Each
+  failed attempt and its reason are kept in the event history.
+
 ## [3.1.5] - 2026-12-06
 
 ### Added

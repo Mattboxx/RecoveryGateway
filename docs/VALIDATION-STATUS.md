@@ -66,6 +66,16 @@ internal static RAM.
   the tunnel 200, five-minute ping soak 300/300 (avg 8 ms, max 129 ms). Host and mock
   results do not replace multi-client, long-soak or physical NVS/OTA gates.
 
+- **3.1.6-dev.1/dev.2 (board A, 2026-12-06):** official 3.1.4 updated itself
+  from GitHub to 3.1.5 at the first attempt (2.7 MB in about 70 s, about
+  40 KB/s, then self-confirmed); the reported first-attempt failure did not
+  reproduce. dev.2 (97debd2) flashed to slot 0 with 3.1.5 as rollback:
+  self-confirmed, three online peers on hybrid sessions, GitHub check answers
+  "No newer compatible release". Host: `wg_hybrid` (stale views),
+  `ota_remote` (600 s limit, one retry after transient failures, failure
+  history) and updater frame budgets PASS. Stale-view interop with a real
+  client and the retry path on a device remain unexercised.
+
 ## Current increment
 
 The source includes bounded multicast relay, accepted-subnet TCP tuple handling,
