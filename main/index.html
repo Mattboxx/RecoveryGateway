@@ -3421,9 +3421,9 @@
           </div>
           <div class="form-group">
             <label class="feature-switch">
-              <input type="checkbox" id="ts-pq-handshake"><span class="feature-switch-track" aria-hidden="true"></span><span>Post-quantum handshake (experimental)</span>
+              <input type="checkbox" id="ts-pq-handshake"><span class="feature-switch-track" aria-hidden="true"></span><span>Post-quantum handshake</span>
             </label>
-            <span class="form-hint" id="ts-pq-hint">Adds ML-KEM-768 to the WireGuard handshake with peers that support it (recent Tailscale clients). Other peers keep the classic handshake. Each handshake takes longer and uses more memory. Applies after a restart.</span>
+            <span class="form-hint" id="ts-pq-hint">Adds ML-KEM-768 to the WireGuard handshake with peers that support it (recent Tailscale clients). On by default; other peers keep the classic handshake. Each handshake takes a few milliseconds longer. When off, the board still answers peers that keep using it. Applies after a restart.</span>
           </div>
 
           <div class="grid grid-cols-2">

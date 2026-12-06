@@ -2422,8 +2422,8 @@
  "microSD: not checked": "microSD: nicht geprüft",
  "microSD: no usable card": "microSD: keine nutzbare Karte",
  "Coredump: unavailable": "Speicherabbild: nicht verfügbar",
- "Post-quantum handshake (experimental)": "Post-Quanten-Handshake (experimentell)",
- "Adds ML-KEM-768 to the WireGuard handshake with peers that support it (recent Tailscale clients). Other peers keep the classic handshake. Each handshake takes longer and uses more memory. Applies after a restart.": "Ergänzt den WireGuard-Handshake um ML-KEM-768 bei Peers, die es unterstützen (aktuelle Tailscale-Clients). Andere Peers behalten den klassischen Handshake. Jeder Handshake dauert länger und braucht mehr Speicher. Wird nach einem Neustart wirksam.",
+ "Post-quantum handshake": "Post-Quanten-Handshake",
+ "Adds ML-KEM-768 to the WireGuard handshake with peers that support it (recent Tailscale clients). On by default; other peers keep the classic handshake. Each handshake takes a few milliseconds longer. When off, the board still answers peers that keep using it. Applies after a restart.": "Ergänzt den WireGuard-Handshake mit Peers, die es unterstützen (aktuelle Tailscale-Clients), um ML-KEM-768. Standardmäßig aktiv; andere Peers behalten den klassischen Handshake. Jeder Handshake dauert einige Millisekunden länger. Wenn deaktiviert, antwortet das Board weiterhin Peers, die ihn noch verwenden. Wird nach einem Neustart wirksam.",
  "Not included in this firmware image.": "In diesem Firmware-Image nicht enthalten.",
  "Session keys from a hybrid post-quantum handshake": "Sitzungsschlüssel aus einem hybriden Post-Quanten-Handshake",
  "Post-quantum handshake selected; no session from it yet": "Post-Quanten-Handshake ausgewählt; noch keine Sitzung daraus"

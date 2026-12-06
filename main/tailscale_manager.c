@@ -77,7 +77,7 @@ char* tailscale_advertise_routes = NULL;
 int32_t tailscale_advertise_exit_node = 0;
 int32_t tailscale_max_peers = 16;
 uint32_t tailscale_exit_node_ip = 0;
-int32_t tailscale_pq_handshake = 0;               /* Hybrid post-quantum WireGuard handshake (experimental, off by default; applies at restart). */
+int32_t tailscale_pq_handshake = 1;               /* Hybrid post-quantum WireGuard handshake: on by default, and on after an update from a release without the key (absent key = on); an explicit 0 stays off. Applies at restart. */
 int32_t tailscale_netcheck_override = 1;          /* Upstream 0.1.34: corrected concurrent STUN measurements and sticky region selection. Existing explicit ts_nc_ovr policy is retained. */
 int32_t tailscale_netcheck_threshold_ms = 10;     /* Later picks need 10 ms and one-third improvement; stored settings are preserved. */
 int32_t tailscale_control_loss_mode = CONTROL_LOSS_KEEP;

@@ -40,6 +40,7 @@ Tailscale to use Wake-on-LAN or the backup uplinks.
 | **Keep IoT devices online** | Use a mobile SIM or wired Ethernet as the main or the backup uplink, with automatic failover and an optional monthly data limit. **SIM:** a 4G/LTE modem wired to the board's pins (UART, e.g. SIM7600 or A7670 modules), or plugged into its USB port (4G USB sticks, tested with a TCL LinkKey IK41, and USB LTE modems). **Ethernet:** a W5500 module on the pins (SPI), or a USB Ethernet adapter or phone tethering on the USB port (beta). [Hardware](https://mattboxx.github.io/RecoveryGateway/hardware/) · [USB devices](docs/USB-DEVICES.md). |
 | **Connect devices that cannot run Tailscale** | Forward one TCP or UDP service from the local LAN to a Tailnet peer. Restrict the source by IP/CIDR. |
 | **Reach a remote LAN** | Advertise approved subnets to Tailnet clients. Configure the gateway's own Wi-Fi for IoT devices. |
+| **Post-quantum Tailnet connections** | Supports Tailscale's post-quantum WireGuard handshake (hybrid ML-KEM-768 + X25519) with peers that support it (recent Tailscale clients); other peers keep the classic handshake. On by default; the peers table marks post-quantum sessions with "PQ". Switch it off under Tailscale → Post-quantum handshake. |
 | **Monitor and automate** | Track events and resource trends locally. Optionally use MQTT and Home Assistant, ntfy, Telegram, email or SNMP. |
 
 ## Quick start
@@ -298,6 +299,13 @@ Report vulnerabilities privately: see [SECURITY.md](SECURITY.md).
 - **Exit node:** IPv4 only; IPv6 fails closed. A selected exit node fails
   closed when unreachable.
 - **Not supported:** tailnet lock; Headscale with self-signed certificates.
+- **Post-quantum handshake and downgrades:** once a board has advertised
+  post-quantum support, the Tailscale coordination server keeps announcing it
+  to other nodes (observed after a restart without it). Firmware 3.1.4 and
+  earlier cannot answer those handshakes: after a downgrade to them, Tailnet
+  traffic with recent Tailscale clients stops, while LAN access, the web
+  interface on the LAN and updates keep working. Newer firmware answers either
+  kind even with the option off.
 - **Experimental hardware:** W5500 requires compatible hardware and pin settings.
   This embedded community client does not promise full official-client policy parity.
   See [release availability](docs/PRESENTATION-STATUS.md).

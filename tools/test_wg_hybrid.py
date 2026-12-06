@@ -682,11 +682,40 @@ def capver_gate(tmp):
             assert got == [('152' if on else '131'), str(hybrid), str(int(follow)), str(int(on))], (hybrid, opt, got)
 
 
+def pq_default(tmp):
+    """The real tailscale_manager.c default and NVS load: an absent key (new
+    install, or update from a release without it) means on; an explicit 0
+    stays off; any non-zero value is on; a read error keeps the default."""
+    src = (ROOT / 'main/tailscale_manager.c').read_text(encoding='utf-8')
+    decl = next(l for l in src.splitlines() if l.startswith('int32_t tailscale_pq_handshake ='))
+    i = src.index('    if (nvs_param_get_int("ts_pq_hs", &v) == ESP_OK) {')
+    load = src[i:src.index('}', i) + 1]
+    lines = ['#include <stdio.h>', '#include <stdint.h>', '#include <stdlib.h>', '#include <string.h>',
+             '#define ESP_OK 0', '#define ESP_ERR_NVS_NOT_FOUND 0x1102', 'typedef int esp_err_t;',
+             'static int mode; static int32_t stored;',
+             'static esp_err_t nvs_param_get_int(const char *k, int32_t *v) {',
+             '    if (strcmp(k, "ts_pq_hs")) abort();',
+             '    if (mode == 0) return ESP_ERR_NVS_NOT_FOUND;',
+             '    if (mode == 2) { *v = 1234; return -1; }',
+             '    *v = stored; return ESP_OK; }',
+             decl,
+             'int main(int c, char **a) { (void)c; mode = atoi(a[1]); stored = atoi(a[2]); int32_t v = 0; (void)v;',
+             load,
+             r'    printf("%d\n", (int)tailscale_pq_handshake); return 0; }']
+    (tmp / 'pqdef.c').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    exe = tmp / 'pqdef.exe'
+    subprocess.run([os.environ.get('CC', 'gcc'), '-std=c11', '-Wall', '-Werror', str(tmp / 'pqdef.c'), '-o', str(exe)], check=True)
+    for mode, stored, want in ((0, 0, '1'), (1, 0, '0'), (1, 1, '1'), (1, 7, '1'), (1, -1, '1'), (2, 0, '1')):
+        got = subprocess.run([str(exe), str(mode), str(stored)], capture_output=True, text=True, check=True).stdout.strip()
+        assert got == want, (mode, stored, got)
+
+
 def main():
     wg = (SRC / 'wireguard.c').read_text(encoding='utf-8')
     with tempfile.TemporaryDirectory(prefix='wg-hybrid-') as folder:
         tmp = Path(folder)
         capver_gate(tmp)
+        pq_default(tmp)
         exe = build(tmp)
         out = subprocess.run([str(exe)], capture_output=True, text=True, timeout=300)
         assert out.returncode == 0 and 'selftest ok' in out.stdout, (out.returncode, out.stdout[-2000:], out.stderr[-2000:])
@@ -709,7 +738,7 @@ def main():
           '; ML-KEM-768 seed/encaps/decaps match the reference, invalid key refused; '
           'interop with the Python reference both roles (retry bit mirrored, keys agree, spare key pair); '
           'spare key pair used once and refilled; 2 mutants caught; '
-          'capability 152 only with the option on in a hybrid image; off: follow mode answers either kind and alternates its own')
+          'capability 152 only with the option on in a hybrid image; off: follow mode answers either kind and alternates its own; default on (absent key), explicit off kept')
 
 
 if __name__ == '__main__':

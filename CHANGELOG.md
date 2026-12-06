@@ -8,11 +8,20 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
-- Optional post-quantum WireGuard handshake (Tailscale → Post-quantum
-  handshake, experimental, off by default). When on, ML-KEM-768 is added to the
-  handshake with peers that support it (recent Tailscale clients); other peers
-  keep the classic handshake. The peers table marks post-quantum sessions with
-  "PQ". Applies after a restart.
+- Post-quantum WireGuard handshake, compatible with Tailscale's (Tailscale →
+  Post-quantum handshake, on by default, also after an update; a setting
+  previously switched off stays off). ML-KEM-768 is added to the handshake with
+  peers that support it (recent Tailscale clients); other peers keep the classic
+  handshake. The peers table marks post-quantum sessions with "PQ". With the
+  option off the board still answers peers that keep using it. Applies after a
+  restart. ML-KEM runs in a background task with a pre-generated key pair and
+  an ESP32-S3 assembly Keccak.
+
+### Changed
+
+- Downgrading to 3.1.4 or earlier after the post-quantum handshake was on
+  stops Tailnet traffic with recent Tailscale clients (the coordination server
+  keeps announcing the capability); LAN access and updates keep working.
 
 ### Fixed
 

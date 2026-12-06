@@ -26,6 +26,24 @@ internal static RAM.
   Tailscale 1.106.4, ML-KEM time, `wg_kem` stack, RAM floor), a DERP peer homed
   in another region, real control server with capability version 152.
 
+### Board A, 2026-12-05/06 (3.1.5-dev.1 to dev.4, OTA slot 1, 3.1.4 kept in slot 0)
+
+- **On (dev.1/dev.2):** hybrid sessions with Tailscale 1.106.4 on Windows
+  (direct), an iPhone (direct) and a peer through DERP; `tailscale ping` 4 ms,
+  HTTP over the tunnel 200; 6-minute ping 360/360, average 6 ms, maximum 105 ms.
+  ML-KEM with C Keccak: key pair 5.7 ms (max 7.7), encapsulation 6.0 ms (6.6),
+  decapsulation 6.9 ms (7.8); Keccak permutation 25 307 cycles in C, 16 052 in
+  the first assembly version (self-check passed on the device); internal RAM
+  free 45.9 KB.
+- **Off (dev.2, strict):** FAIL. The control server kept `Cap` 152 (> 9 min);
+  tunnel HTTP/ICMP 100 % lost. 3.1.4 booted from slot 0 failed the same way.
+- **Off (dev.3, follow mode):** tunnel HTTP 200 within ~30 s of boot; ping
+  20/20, average 7 ms.
+- **dev.4** (default on, scheduled assembly Keccak: 13 204 instructions, no
+  load-use stalls in the host model): booted, tunnel HTTP 200 with the stored
+  setting off. Device Keccak cycles and the on-mode regression wait for an
+  authenticated web session.
+
 ## Current increment
 
 The source includes bounded multicast relay, accepted-subnet TCP tuple handling,

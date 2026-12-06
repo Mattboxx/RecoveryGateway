@@ -122,6 +122,7 @@ def run_asm(source, lanes, frame):
     sp, ra = 0x3fc90000, 0x80001234
     a[0], a[1], a[2], a[3] = ra, sp, st, rc_addr
     sar, pc, steps, entered = None, labels['wg_keccakf1600_xtensa'], 0, False
+    loaded, stalls = None, 0       # register written by the previous l32i
 
     def reg(name):
         assert re.fullmatch(r'a(1[0-5]|[0-9])', name), name
@@ -132,6 +133,14 @@ def run_asm(source, lanes, frame):
         pc += 1
         steps += 1
         assert steps < 100000
+        # LX7 load-use interlock: the instruction right after an l32i stalls
+        # if it reads the loaded register (stores read their data register).
+        reads = ops[1:] if name not in ('s32i', 'bnez') else ops[:2]
+        if name in ('movi', 'ssai', 'entry', 'retw'):
+            reads = []
+        if loaded is not None and loaded in reads:
+            stalls += 1
+        loaded = ops[0] if name == 'l32i' else None
         if name == 'entry':
             assert reg(ops[0]) == 1 and int(ops[1]) == frame and a[1] == sp and not entered
             assert frame % 8 == 0
@@ -141,7 +150,7 @@ def run_asm(source, lanes, frame):
             assert a[1] == sp - frame, 'stack pointer changed'
             assert a[0] == ra, 'return address not restored'
             out = [words[st + 8 * i] | (words[st + 8 * i + 4] << 32) for i in range(25)]
-            return out, steps
+            return out, (steps, stalls)
         elif name in ('l32i', 's32i'):
             t, s, off = reg(ops[0]), reg(ops[1]), int(ops[2])
             assert 0 <= off <= 1020 and off % 4 == 0
@@ -201,12 +210,13 @@ def cases():
 
 
 def check(source, frame):
-    steps = 0
+    """(correct and free of load-use stalls, (instructions, stalls))."""
+    cost = (0, 0)
     for lanes in cases():
-        out, steps = run_asm(source, lanes, frame)
-        if out != keccak_f(lanes):
-            return False, steps
-    return True, steps
+        out, cost = run_asm(source, lanes, frame)
+        if out != keccak_f(lanes) or cost[1]:
+            return False, cost
+    return True, cost
 
 
 def main():
@@ -215,18 +225,23 @@ def main():
     source = gen.generate()
     current = gen.OUT.read_text(encoding='utf-8').replace('\r\n', '\n')
     assert current == source, 'keccakf1600_xtensa.S is not current: run tools/gen_keccak_xtensa.py'
-    ok, steps = check(source, gen.FRAME)
-    assert ok, 'assembly disagrees with the reference'
+    ok, (steps, stalls) = check(source, gen.FRAME)
+    assert ok, f'assembly disagrees with the reference or stalls ({stalls})'
+    # Budget regression guards (the device measures the cycles): the first
+    # version ran 13780 instructions with ~2.3k load-use stalls.
+    assert stalls == 0, f'{stalls} load-use stalls per permutation'
+    assert steps <= 13300, f'{steps} instructions per permutation'
     # Mutants: each must be rejected (wrong output or an interpreter check).
     mutants = {
         'rotation off by one': lambda s: s.replace('    ssai    31\n', '    ssai    30\n', 1),
-        'chi with OR': lambda s: s.replace('    and     a14,', '    or      a14,', 1),
-        'iota skipped': lambda s: s.replace('    l32i    a15, a3, 0\n    xor     a14, a14, a15\n',
-                                            '    l32i    a15, a3, 0\n', 1),
-        'theta wrong direction': lambda s: re.sub(r'src     a14, (a\d+), (a\d+)\n    xor     a14, a14, (a\d+)\n    s32i    a14, a1, 200',
-                                                  r'src     a14, \2, \1\n    xor     a14, a14, \3\n    s32i    a14, a1, 200', s, count=1),
-        'pi lane swapped': lambda s: s.replace('l32i    a4, a2, 0\n    l32i    a14, a1, 200',
-                                               'l32i    a4, a2, 8\n    l32i    a14, a1, 200', 1),
+        'chi with OR': lambda s: s.replace('    and     ', '    or      ', 1),
+        'iota skipped': lambda s: re.sub(r'    xor     (a\d+), \1, (a\d+)\n(    l32i    \2, a3, 4\n)', r'\3', s, count=1),
+        'theta wrong direction': lambda s: re.sub(r'src     a14, (a\d+), (a\d+)\n    src     a15',
+                                                  r'src     a14, \2, \1\n    src     a15', s, count=1),
+        'pi lane swapped': lambda s: s.replace('l32i    a4, a2, 0\n    l32i    a5, a2, 4\n    l32i    a6, a1, 200',
+                                               'l32i    a4, a2, 8\n    l32i    a5, a2, 4\n    l32i    a6, a1, 200', 1),
+        'load-use stall': lambda s: s.replace('    l32i    a15, a2, 160\n    xor     a4, a4, a14\n',
+                                              '    xor     a4, a4, a14\n    l32i    a15, a2, 160\n', 1),
     }
     caught = 0
     for label, mutate in mutants.items():
@@ -240,7 +255,8 @@ def main():
             raise SystemExit(f'mutant not detected: {label}')
         caught += 1
     print(f'keccak xtensa: reference = hashlib SHA3/SHAKE; assembly = reference on 9 states '
-          f'({steps} instructions per permutation); generator current; {caught} mutants caught')
+          f'({steps} instructions, {stalls} load-use stalls per permutation, interpreter model); '
+          f'generator current; {caught} mutants caught')
 
 
 if __name__ == '__main__':

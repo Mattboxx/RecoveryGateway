@@ -14,9 +14,12 @@ Each round reads one buffer and writes the other (the caller's state and a
   are loaded, XORed with D, rotated (SSAI + two SRC: Xtensa has no rotate)
   into a4..a13, then chi writes the row as b0 ^ b2 ^ (b1 & b2), which equals
   b0 ^ (~b1 & b2) without a NOT; iota XORs the round constant into lane 0.
-Registers: a2 state, a3 round constants (advanced 8 bytes per round), a4..a13
-one row, a14/a15 temporaries. Two rounds per loop
-iteration, twelve iterations, loop counter in the frame.
+Registers: a2 state, a3 round constants (advanced 8 bytes per round); a4..a15
+hold the theta parities and temporaries, then one row at a time (allocated
+from a pool, so a rotation leaves its result where it was computed). Loads are
+scheduled so no loaded register is used by the next instruction (the LX7
+load-use stall measured ~2.3k cycles per permutation in the first version).
+Two rounds per loop iteration, twelve iterations, loop counter in the frame.
 """
 import sys
 from pathlib import Path
@@ -49,71 +52,90 @@ def lane(x, y):
 
 
 def round_code(src, src_off, dst, dst_off):
-    """One round from (src register + src_off) to (dst register + dst_off)."""
+    """One round from (src register + src_off) to (dst register + dst_off).
+
+    Scheduled for the LX7 pipeline: a loaded register is never used by the
+    next instruction (load-use stall), and the 64-bit rotations write the new
+    high word into a free register instead of moving it back (register
+    renaming), so no MOV is needed."""
     c = []
-    # theta: C[x] = xor of the column, lo then hi word.
+    # theta: C[x] = xor of the column, lo then hi word; the two temporaries
+    # alternate so every load has one instruction before its use.
     for x in range(5):
         for w in range(2):
             reg = ROW[2 * x + w]
             offs = [src_off + 8 * lane(x, y) + 4 * w for y in range(5)]
             c.append(f'    l32i    {reg}, {src}, {offs[0]}')
-            for o in offs[1:]:
-                c.append(f'    l32i    a14, {src}, {o}')
-                c.append(f'    xor     {reg}, {reg}, a14')
+            c.append(f'    l32i    a14, {src}, {offs[1]}')
+            c.append(f'    l32i    a15, {src}, {offs[2]}')
+            c.append(f'    xor     {reg}, {reg}, a14')
+            c.append(f'    l32i    a14, {src}, {offs[3]}')
+            c.append(f'    xor     {reg}, {reg}, a15')
+            c.append(f'    l32i    a15, {src}, {offs[4]}')
+            c.append(f'    xor     {reg}, {reg}, a14')
+            c.append(f'    xor     {reg}, {reg}, a15')
     # D[x] = C[x-1] ^ rol(C[x+1], 1)
     c.append('    ssai    31')
     for x in range(5):
         lo_p, hi_p = ROW[2 * ((x + 1) % 5)], ROW[2 * ((x + 1) % 5) + 1]
         lo_m, hi_m = ROW[2 * ((x - 1) % 5)], ROW[2 * ((x - 1) % 5) + 1]
         c.append(f'    src     a14, {lo_p}, {hi_p}')      # lo of rol1 = (lo:hi) >> 31
-        c.append(f'    xor     a14, a14, {lo_m}')
-        c.append(f'    s32i    a14, a1, {D_OFF + 8 * x}')
         c.append(f'    src     a15, {hi_p}, {lo_p}')      # hi of rol1 = (hi:lo) >> 31
+        c.append(f'    xor     a14, a14, {lo_m}')
         c.append(f'    xor     a15, a15, {hi_m}')
+        c.append(f'    s32i    a14, a1, {D_OFF + 8 * x}')
         c.append(f'    s32i    a15, a1, {D_OFF + 8 * x + 4}')
-    # rho, pi, chi, iota per output row Y.
+    # rho, pi, chi, iota per output row Y; registers allocated from a pool.
     for Y in range(5):
+        free = ['a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'a10', 'a11', 'a12', 'a13', 'a14', 'a15']
+        row = []
         for X in range(5):
             # output (X, Y) comes from input (x, y) with y = X, 2x + 3y = Y (mod 5)
             y = X
             x = next(i for i in range(5) if (2 * i + 3 * y) % 5 == Y)
             r = R[x][y]
-            lo, hi = ROW[2 * X], ROW[2 * X + 1]
+            lo, hi, t1, t2 = free[:4]
+            del free[:4]
             base = src_off + 8 * lane(x, y)
             c.append(f'    l32i    {lo}, {src}, {base}')
-            c.append(f'    l32i    a14, a1, {D_OFF + 8 * x}')
-            c.append(f'    xor     {lo}, {lo}, a14')
             c.append(f'    l32i    {hi}, {src}, {base + 4}')
-            c.append(f'    l32i    a14, a1, {D_OFF + 8 * x + 4}')
-            c.append(f'    xor     {hi}, {hi}, a14')
+            c.append(f'    l32i    {t1}, a1, {D_OFF + 8 * x}')
+            c.append(f'    l32i    {t2}, a1, {D_OFF + 8 * x + 4}')
+            if r % 32:
+                c.append(f'    ssai    {32 - r % 32}')
+            c.append(f'    xor     {lo}, {lo}, {t1}')
+            c.append(f'    xor     {hi}, {hi}, {t2}')
             if r == 0:
-                pass
+                row.append((lo, hi))
+                free += [t1, t2]
             elif r == 32:
-                c.append(f'    mov     a14, {lo}')
-                c.append(f'    mov     {lo}, {hi}')
-                c.append(f'    mov     {hi}, a14')
+                row.append((hi, lo))                       # swap by renaming
+                free += [t1, t2]
             elif r < 32:
-                c.append(f'    ssai    {32 - r}')
-                c.append(f'    src     a14, {hi}, {lo}')   # new hi = (hi:lo) >> (32-r)
+                c.append(f'    src     {t1}, {hi}, {lo}')  # new hi = (hi:lo) >> (32-r)
                 c.append(f'    src     {lo}, {lo}, {hi}')  # new lo = (lo:hi) >> (32-r)
-                c.append(f'    mov     {hi}, a14')
+                row.append((lo, t1))
+                free += [hi, t2]
             else:
-                s = r - 32
-                c.append(f'    ssai    {32 - s}')
-                c.append(f'    src     a14, {lo}, {hi}')   # new hi = (lo:hi) >> (32-s)
-                c.append(f'    src     {lo}, {hi}, {lo}')  # new lo = (hi:lo) >> (32-s)
-                c.append(f'    mov     {hi}, a14')
+                c.append(f'    src     {t1}, {lo}, {hi}')  # new hi = (lo:hi) >> (64-r)
+                c.append(f'    src     {lo}, {hi}, {lo}')  # new lo = (hi:lo) >> (64-r)
+                row.append((lo, t1))
+                free += [hi, t2]
+        tmp, rc = free[:2]
+        if Y == 0:
+            c.append(f'    l32i    {rc}, a3, 0')
         for X in range(5):
             for w in range(2):
-                b0, b1, b2 = (ROW[2 * ((X + k) % 5) + w] for k in range(3))
+                b0, b1, b2 = (row[(X + k) % 5][w] for k in range(3))
                 out = dst_off + 8 * lane(X, Y) + 4 * w
-                c.append(f'    and     a14, {b1}, {b2}')
-                c.append(f'    xor     a14, a14, {b2}')
-                c.append(f'    xor     a14, a14, {b0}')
+                c.append(f'    and     {tmp}, {b1}, {b2}')
+                c.append(f'    xor     {tmp}, {tmp}, {b2}')
+                c.append(f'    xor     {tmp}, {tmp}, {b0}')
                 if X == 0 and Y == 0:
-                    c.append(f'    l32i    a15, a3, {4 * w}')
-                    c.append('    xor     a14, a14, a15')
-                c.append(f'    s32i    a14, {dst}, {out}')
+                    c.append(f'    xor     {tmp}, {tmp}, {rc}')
+                    if w == 0:
+                        c.append(f'    l32i    {rc}, a3, 4')
+                c.append(f'    s32i    {tmp}, {dst}, {out}')
     c.append('    addi    a3, a3, 8')
     return c
 
@@ -121,7 +143,10 @@ def round_code(src, src_off, dst, dst_off):
 def generate():
     body = []
     body += round_code('a2', 0, 'a1', E_OFF)
-    body += round_code('a1', E_OFF, 'a2', 0)
+    second = round_code('a1', E_OFF, 'a2', 0)
+    assert second[-1] == '    addi    a3, a3, 8'
+    # Load the loop counter one instruction before its use (no load-use stall).
+    body += second[:-1] + [f'    l32i    a14, a1, {CNT_OFF}', second[-1]]
     head = f'''/* SPDX-License-Identifier: MIT
  * Keccak-f[1600] for Xtensa LX7 (ESP32-S3), Mattboxx 2026-12-06.
  * GENERATED by tools/gen_keccak_xtensa.py - edit the generator, not this file.
@@ -153,8 +178,7 @@ wg_keccakf1600_xtensa:
     s32i    a14, a1, {CNT_OFF}
 .Lkeccak_round2:
 '''
-    tail = f'''    l32i    a14, a1, {CNT_OFF}
-    addi    a14, a14, -1
+    tail = f'''    addi    a14, a14, -1
     s32i    a14, a1, {CNT_OFF}
     bnez    a14, .Lkeccak_round2
     retw

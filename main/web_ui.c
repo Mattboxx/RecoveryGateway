@@ -3772,7 +3772,7 @@ static esp_err_t tailscale_handler(httpd_req_t *req)
             cJSON_AddBoolToObject  (p, "is_exit_node", pi.is_exit_node);
             /* Hybrid post-quantum handshake chosen for this peer, and whether
              * the current session actually came from one. */
-            if (pi.pq_handshake) {
+            if (pi.pq_handshake || pi.pq_session) {   /* option off: a session a peer started */
                 cJSON_AddBoolToObject(p, "pq_handshake", true);
                 cJSON_AddBoolToObject(p, "pq_session",   pi.pq_session);
             }

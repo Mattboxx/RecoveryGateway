@@ -689,3 +689,33 @@ implementation, mismatch/retry/tamper/replay/expiry, every allocation failure,
 two mutants, the capability-version gate) and the `caps` scenario of
 `tools/test_peer_convergence.py`. Real interop with a Tailscale client and
 hardware measurements are pending.
+
+### Amendment 2026-12-06: on by default, follow mode when off, assembly Keccak
+
+- **Measured:** Tailscale's control server kept announcing `Cap` 152 for this
+  node for more than 9 minutes after it restarted sending 131 (map requests,
+  Noise header, `/key?v=`); no downgrade was seen. Peers therefore kept using
+  the hybrid handshake toward it, and the strict "off" above (hybrid lengths
+  dropped, classic only) cut all tunnel traffic with them (`tailscale ping`
+  still answered through disco). 3.1.4, which has no hybrid code, behaves the
+  same after such a downgrade: measured on board A, tunnel HTTP/ICMP failed.
+- **Decision:** in an image built with the hybrid handshake, hybrid lengths
+  are always accepted; with the option off, follow mode
+  (`wireguard_hybrid_follow`) answers a capable peer's initiation in the kind
+  it uses and alternates its own initiations between kinds on each unanswered
+  retransmission, starting with the kind of the last session. With the option
+  on, behaviour stays strict, as the reference. No KEM work happens unless a
+  peer sends a hybrid initiation.
+- **Default on:** `ts_pq_hs` absent (new install, update from a release
+  without it) means on; an explicit 0 is kept. The owner chose this; the
+  consequence that a later downgrade to ≤ 3.1.4 loses Tailnet data with recent
+  clients (LAN, web UI and OTA keep working) is documented in the README.
+  Whether the control server ever lowers `Cap` (for example after
+  re-registration) is untested.
+- **Speed:** a spare ML-KEM key pair is generated in the background
+  (`wg_kem_bg`, priority 2) so an initiation does not wait for key
+  generation; Keccak-f[1600] has an ESP32-S3 assembly version
+  (`tools/gen_keccak_xtensa.py`, checked against the C permutation on the
+  device before first use, C fallback), scheduled without load-use stalls.
+  Host check: `tools/test_keccak_xtensa.py` (interpreter, hashlib reference,
+  mutants, stall model).

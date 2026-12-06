@@ -2480,8 +2480,8 @@
  "Received from peer gateways": "Ricevuti dai gateway remoti",
  "Also bridge configured groups sharing a port on the local network": "Collega anche sulla rete locale i gruppi configurati che condividono una porta",
  "Tailscale is required. The relay waits when the network or routing resources are unavailable.": "È necessario Tailscale. Il relay attende quando la rete o le risorse del routing non sono disponibili.",
- "Post-quantum handshake (experimental)": "Handshake post-quantistico (sperimentale)",
- "Adds ML-KEM-768 to the WireGuard handshake with peers that support it (recent Tailscale clients). Other peers keep the classic handshake. Each handshake takes longer and uses more memory. Applies after a restart.": "Aggiunge ML-KEM-768 all'handshake WireGuard con i peer che lo supportano (client Tailscale recenti). Gli altri peer mantengono l'handshake classico. Ogni handshake richiede più tempo e più memoria. Si applica dopo un riavvio.",
+ "Post-quantum handshake": "Handshake post-quantistico",
+ "Adds ML-KEM-768 to the WireGuard handshake with peers that support it (recent Tailscale clients). On by default; other peers keep the classic handshake. Each handshake takes a few milliseconds longer. When off, the board still answers peers that keep using it. Applies after a restart.": "Aggiunge ML-KEM-768 all’handshake WireGuard con i peer che lo supportano (client Tailscale recenti). Attivo per impostazione predefinita; gli altri peer mantengono l’handshake classico. Ogni handshake richiede qualche millisecondo in più. Se disattivato, la scheda risponde comunque ai peer che continuano a usarlo. Si applica dopo un riavvio.",
  "Not included in this firmware image.": "Non incluso in questa immagine firmware.",
  "Session keys from a hybrid post-quantum handshake": "Chiavi di sessione da un handshake ibrido post-quantistico",
  "Post-quantum handshake selected; no session from it yet": "Handshake post-quantistico selezionato; nessuna sessione ancora"
