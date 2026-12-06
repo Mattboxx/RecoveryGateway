@@ -75,7 +75,26 @@ configuration, peers and measurements. Open an image for the full view.
 
 [Browse the gallery](https://mattboxx.github.io/RecoveryGateway/screenshots/) for mobile, first boot, recovery, alerts, firewall and diagnostics.
 
-## What's new in Firmware 3.1.4
+## What's new in Firmware 3.1.5
+
+- **Post-quantum Tailnet connections.** The gateway supports Tailscale's
+  hybrid post-quantum WireGuard handshake: ML-KEM-768 is added to the
+  handshake with peers that support it (recent Tailscale clients); other peers
+  keep the classic handshake. On by default, also after an update; a setting
+  you switched off stays off (**Tailscale → Post-quantum handshake**). The
+  peers table marks post-quantum sessions with **PQ**.
+- **Fast on the ESP32-S3.** ML-KEM runs in a background task with a
+  pre-generated key pair and a hand-scheduled Xtensa assembly Keccak, so a
+  handshake costs a few milliseconds more than the classic one.
+- **Peers in other relay regions are reached from the first packet.**
+  Handshakes to a peer homed in another DERP region go through that region's
+  relay instead of waiting for the home relay to report the peer missing.
+
+Downgrading to 3.1.4 or earlier after the post-quantum handshake was on stops
+Tailnet traffic with recent Tailscale clients; LAN access and updates keep
+working.
+
+### Also in 3.1.4
 
 - **Optional multicast over the Tailnet.** Connect selected multicast UDP
   groups between gateway LANs or access points.

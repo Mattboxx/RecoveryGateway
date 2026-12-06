@@ -22,6 +22,7 @@ order: 1
 <table>
   <thead><tr><th>Capability</th><th>Useful when</th><th>Default</th></tr></thead>
   <tbody>
+    <tr><td>Post-quantum Tailnet connections</td><td>You want Tailnet traffic protected against future quantum attacks: ML-KEM-768 is added to the WireGuard handshake with recent Tailscale clients, as Tailscale does; other peers keep the classic handshake.</td><td>On</td></tr>
     <tr><td>Event history</td><td>You want to know what happened while you were away: starts and power losses, crashes, updates, Wi-Fi and tailnet drops, failed admin logins, settings copies. Kept in the gateway's flash across restarts.</td><td>Off</td></tr>
     <tr><td>Trends with a chart</td><td>You want to see how memory, uplink traffic, Wi-Fi signal, CPU load and online peers behave over time: 6 hours at one-minute detail, about 45 days in summary.</td><td>Off</td></tr>
     <tr><td>Settings copies</td><td>An update or a wrong change must be reversible: up to three copies of every setting, by hand or automatically before each update; restore needs the admin password.</td><td>Off</td></tr>
