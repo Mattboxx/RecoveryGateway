@@ -93,9 +93,9 @@ static int wireguardif_remove_peer(struct netif *n,u8_t slot){(void)n;assert(slo
 #define ML_CTRL_PROTOCOL_VER_PQ 152
 #define ERR_OK 0
 static uint16_t ml_ctrl_capver=131;
-static int set_hybrid_calls,set_hybrid_fail;static bool wg_hybrid[16];
-static int wireguardif_peer_set_hybrid(struct netif *n,u8_t slot,bool on){(void)n;assert(slot<16);set_hybrid_calls++;
-    if(set_hybrid_fail)return -6;wg_hybrid[slot]=on;return ERR_OK;}
+static int set_hybrid_calls,set_hybrid_fail;static bool wg_hybrid[16],wg_capable[16];
+static int wireguardif_peer_set_hybrid(struct netif *n,u8_t slot,bool on,bool capable){(void)n;assert(slot<16);set_hybrid_calls++;
+    if(set_hybrid_fail)return -6;wg_hybrid[slot]=on;wg_capable[slot]=capable;assert(!on||capable);return ERR_OK;}
 '''
 
 finders=function(manager,'static int find_peer_by_key(')+function(manager,'static int find_peer_by_node_id(')+apply_hybrid
@@ -318,10 +318,11 @@ static void caps(void){
     map=cJSON_Parse("{\"PeersChanged\":[]}");p=peer_json(2,2);assert(cJSON_AddNumberToObject(p,"Cap",200));
     cJSON *cm=cJSON_AddObjectToObject(p,"CapMap");assert(cm&&cJSON_AddArrayToObject(cm,"https://tailscale.com/cap/disable-hybrid-handshakes"));
     assert(cJSON_AddItemToArray(cJSON_GetObjectItem(map,"PeersChanged"),p));assert(apply_peer_map(&ml,map));cJSON_Delete(map);drain(&ml);
-    assert(ml.peers[i].cap==200&&ml.peers[i].cap_no_hybrid&&!ml.peers[i].hybrid);
+    assert(ml.peers[i].cap==200&&ml.peers[i].cap_no_hybrid&&!ml.peers[i].hybrid&&!wg_capable[ml.peers[i].wg_peer_index]);
     /* Our option off (capver 131): a capable peer stays classic. */
     apply_json(&ml,"{\"PeersChangedPatch\":[{\"NodeID\":2,\"CapMap\":{}}]}");assert(ml.peers[i].hybrid);
     ml_ctrl_capver=131;apply_json(&ml,"{\"PeersChangedPatch\":[{\"NodeID\":2,\"Cap\":300}]}");assert(!ml.peers[i].hybrid&&!wg_hybrid[ml.peers[i].wg_peer_index]);
+    assert(wg_capable[ml.peers[i].wg_peer_index]);   /* still capable: the WG layer may follow it */
     /* The WG layer refusing (image without it) leaves the peer classic. */
     ml_ctrl_capver=152;set_hybrid_fail=1;apply_json(&ml,"{\"PeersChangedPatch\":[{\"NodeID\":2,\"Cap\":300}]}");assert(!ml.peers[i].hybrid);
     set_hybrid_fail=0;ml_ctrl_capver=131;

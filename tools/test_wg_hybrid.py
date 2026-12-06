@@ -112,6 +112,25 @@ static int hybrid_handshake(struct wireguard_peer *ab, struct wireguard_peer *ba
     return 1;
 }
 
+/* One handshake I -> R of the given kind; 1 on success (both sessions up). */
+static int handshake_kind(struct wireguard_device *I, struct wireguard_peer *ip,
+                          struct wireguard_device *R, struct wireguard_peer *rp, bool hybrid) {
+    if (hybrid) {
+        static struct message_handshake_initiation_hybrid hi; static struct message_handshake_response_hybrid hr;
+        if (!wireguard_create_handshake_initiation_hybrid(I, ip, &hi, false)) return 0;
+        if (wireguard_process_initiation_hybrid(R, &hi) != rp) return 0;
+        if (!wireguard_create_handshake_response_hybrid(R, rp, &hr)) return 0;
+        if (!wireguard_process_handshake_response_hybrid(I, ip, &hr)) return 0;
+    } else {
+        struct message_handshake_initiation ci; struct message_handshake_response cr;
+        if (!wireguard_create_handshake_initiation(I, ip, &ci)) return 0;
+        if (wireguard_process_initiation_message(R, &ci) != rp) return 0;
+        if (!wireguard_create_handshake_response(R, rp, &cr)) return 0;
+        if (!wireguard_process_handshake_response(I, ip, &cr)) return 0;
+    }
+    return wireguard_start_session(ip, true) && wireguard_start_session(rp, false);
+}
+
 static int selftest(void) {
     uint8_t ka[32], kb[32];
     key(ka, 1); key(kb, 2);
@@ -196,6 +215,55 @@ static int selftest(void) {
     now_ms += REJECT_AFTER_TIME * 3 * 1000 + 1000;
     assert(!wireguard_process_handshake_response_hybrid(&A, ab, &hr));
 
+    /* Follow mode (our option off; the control server still announces 152 to
+     * peers): A answers a capable peer in the kind it initiates, and its own
+     * initiations start with the last session's kind and switch on every
+     * unanswered retransmission. Strict mode refuses the same messages. */
+    struct message_handshake_initiation_hybrid fhi;
+    ab->hybrid = false; ab->hybrid_capable = true; ab->hybrid_last = false; ab->handshake_attempts = 0;
+    ba->hybrid = true;
+    now_ms += 10000;
+    assert(wireguard_create_handshake_initiation_hybrid(&B, ba, &fhi, false));
+    assert(wireguard_process_initiation_hybrid(&A, &fhi) == NULL);          /* strict: refused */
+    wireguard_hybrid_follow(true);
+    ab->hybrid_capable = false;
+    now_ms += 10000;
+    assert(wireguard_create_handshake_initiation_hybrid(&B, ba, &fhi, false));
+    assert(wireguard_process_initiation_hybrid(&A, &fhi) == NULL);          /* follow, peer not capable */
+    ab->hybrid_capable = true;
+    now_ms += 10000;
+    assert(handshake_kind(&B, ba, &A, ab, true));                           /* peer believes hybrid: answered */
+    assert(ab->curr_keypair.hybrid && ab->hybrid_last && !ab->hybrid);
+    assert(!memcmp(ba->curr_keypair.sending_key, resp_keys(ab)->receiving_key, 32));
+    ab->handshake_attempts = 0;
+    assert(wireguard_peer_initiates_hybrid(ab));
+    assert(!wireguard_create_handshake_initiation(&A, ab, &ci));            /* not classic first */
+    ab->handshake_attempts = 1; assert(!wireguard_peer_initiates_hybrid(ab));
+    ab->handshake_attempts = 2; assert(wireguard_peer_initiates_hybrid(ab));
+    ab->handshake_attempts = 0;
+    now_ms += 10000;
+    assert(handshake_kind(&A, ab, &B, ba, true) && ab->curr_keypair.hybrid);
+    /* The peer now expects classic (its view of us updated): the hybrid
+     * attempt is refused, the retransmission is classic and completes. */
+    ba->hybrid = false;
+    now_ms += 10000;
+    assert(!handshake_kind(&A, ab, &B, ba, true));
+    ab->handshake_attempts = 1;
+    now_ms += 10000;
+    assert(handshake_kind(&A, ab, &B, ba, false));
+    assert(!ab->curr_keypair.hybrid && !ab->hybrid_last);
+    ab->handshake_attempts = 0;
+    assert(!wireguard_peer_initiates_hybrid(ab));
+    /* A classic initiation from a capable peer is answered too. */
+    now_ms += 10000;
+    assert(handshake_kind(&B, ba, &A, ab, false) && !ab->hybrid_last);
+    /* Follow never touches a classic-only peer (C) or strict mode. */
+    assert(!wireguard_peer_initiates_hybrid(&A.peers[1]));
+    wireguard_hybrid_follow(false);
+    ab->hybrid_last = true; assert(!wireguard_peer_initiates_hybrid(ab));
+    ab->hybrid_capable = false; ab->hybrid_last = false;
+    ab->hybrid = ba->hybrid = true;
+
     /* Message types: hybrid lengths only while accepted; retry bit only on handshakes. */
     uint8_t pkt[1400] = {0};
     pkt[0] = 1; assert(wireguard_get_message_type(pkt, 1348) == 1 && wireguard_get_message_type(pkt, 148) == 1);
@@ -223,6 +291,23 @@ static int selftest(void) {
         assert(hybrid_handshake(ab, ba, false) && live == base);
     }
     assert(done && fails >= 6);   /* every allocation of a handshake failed once */
+    /* Spare (pre-generated) key pair: made once, used by exactly one
+     * initiation, wiped; the next initiation generates its own. A failed
+     * allocation leaves it empty and a later fill works. */
+    wg_kem_stats_t s0, s1, s2, s3;
+    wg_kem_get_stats(&s0);
+    fail_at = 0; nalloc = 0;
+    assert(!wg_kem_spare_fill());
+    fail_at = -1;
+    assert(wg_kem_spare_fill() && wg_kem_spare_fill());
+    wg_kem_get_stats(&s1);
+    assert(s1.count[WG_KEM_OP_KEYPAIR] == s0.count[WG_KEM_OP_KEYPAIR] + 1);
+    now_ms += 10000; assert(hybrid_handshake(ab, ba, false));
+    wg_kem_get_stats(&s2);
+    assert(s2.spare_used == s0.spare_used + 1 && s2.count[WG_KEM_OP_KEYPAIR] == s1.count[WG_KEM_OP_KEYPAIR]);
+    now_ms += 10000; assert(hybrid_handshake(ab, ba, false));
+    wg_kem_get_stats(&s3);
+    assert(s3.spare_used == s2.spare_used && s3.count[WG_KEM_OP_KEYPAIR] == s2.count[WG_KEM_OP_KEYPAIR] + 1);
     printf("selftest ok: %d allocation failure points\n", fails);
     free(A.handshakes); free(B.handshakes); free(C.handshakes);
     for (int i = 0; i < WIREGUARD_MAX_PEERS; i++) { free(A.kem[i]); free(B.kem[i]); }
@@ -253,7 +338,7 @@ static int responder(const char *priv, const char *peer_pub) {
 }
 
 /* C initiator for a Python responder. */
-static int initiator(const char *priv, const char *peer_pub, int retry) {
+static int initiator(const char *priv, const char *peer_pub, int retry, int spare) {
     uint8_t k[32], p[32];
     hex_arg(k, priv, 32); hex_arg(p, peer_pub, 32);
     wireguard_init(); wireguard_hybrid_accept(true);
@@ -261,7 +346,12 @@ static int initiator(const char *priv, const char *peer_pub, int retry) {
     struct wireguard_peer *ab = &A.peers[0];
     assert(wireguard_peer_init(&A, ab, p, NULL)); ab->hybrid = true;
     static struct message_handshake_initiation_hybrid init; static struct message_handshake_response_hybrid resp;
+    if (spare) assert(wg_kem_spare_fill());   /* the initiation must use this pair */
     assert(wireguard_create_handshake_initiation_hybrid(&A, ab, &init, retry));
+    if (spare) {
+        wg_kem_stats_t s; wg_kem_get_stats(&s);
+        assert(s.spare_used == 1 && s.count[WG_KEM_OP_KEYPAIR] == 1);
+    }
     hex_out("init", &init, sizeof init);
     size_t n = hex_in((uint8_t *)&resp, sizeof resp);
     if (n != sizeof resp || wireguard_get_message_type((uint8_t *)&resp, n) != MESSAGE_HANDSHAKE_RESPONSE ||
@@ -291,7 +381,7 @@ static int kem(const char *seed_hex) {
 
 int main(int argc, char **argv) {
     if (argc > 1 && !strcmp(argv[1], "resp")) return responder(argv[2], argv[3]);
-    if (argc > 1 && !strcmp(argv[1], "init")) return initiator(argv[2], argv[3], atoi(argv[4]));
+    if (argc > 1 && !strcmp(argv[1], "init")) return initiator(argv[2], argv[3], atoi(argv[4]), argc > 5 ? atoi(argv[5]) : 0);
     if (argc > 1 && !strcmp(argv[1], "kem")) return kem(argv[2]);
     return selftest();
 }
@@ -506,8 +596,8 @@ def interop(exe):
     finally:
         proc.stdin.close(); proc.wait(timeout=60)
     # C initiator -> Python responder.
-    for retry in (0, 1):
-        proc = run(exe, 'init', raw_priv(c_priv).hex(), py_pub.hex(), str(retry))
+    for retry, spare in ((0, 0), (1, 0), (0, 1)):
+        proc = run(exe, 'init', raw_priv(c_priv).hex(), py_pub.hex(), str(retry), str(spare))
         try:
             init = read(proc, 'init')
             if bool(init[3] & 0x80) != bool(retry):
@@ -565,19 +655,20 @@ def capver_gate(tmp):
     ml = SRC.parents[2]   # components/microlink
     init = (ml / 'src/microlink.c').read_text(encoding='utf-8')
     hdr = (ml / 'include/microlink_internal.h').read_text(encoding='utf-8')
-    end_marker = 'wireguard_hybrid_accept(ml->config.pq_handshake);'
+    end_marker = 'wireguard_hybrid_follow(!ml->config.pq_handshake);'
     start = init.index('    /* Hybrid handshake: only in an image')
     block = init[start:init.index(end_marker, start) + len(end_marker)]
     assert 'uint16_t ml_ctrl_capver = ML_CTRL_PROTOCOL_VER_BASE;' in init
     assert '#define ML_CTRL_PROTOCOL_VER    ((int)ml_ctrl_capver)' in hdr
     defs = [l for l in hdr.splitlines() if l.startswith('#define ML_CTRL_PROTOCOL_VER_')]
     lines = ['#include <stdio.h>', '#include <stdbool.h>', '#include <stdint.h>', '#include <stdlib.h>', *defs,
-             'uint16_t ml_ctrl_capver = ML_CTRL_PROTOCOL_VER_BASE; static int accepted = -1;',
-             'static void wireguard_hybrid_accept(bool on) { accepted = on; }',
+             'uint16_t ml_ctrl_capver = ML_CTRL_PROTOCOL_VER_BASE; static int accepted = -1, follow = -1;',
+             'static void wireguard_hybrid_accept(bool on) { accepted = on && WIREGUARD_HYBRID; }',
+             'static void wireguard_hybrid_follow(bool on) { follow = on && WIREGUARD_HYBRID; }',
              'struct { struct { bool pq_handshake; } config; } m, *ml = &m;',
              'int main(int c, char **v) { (void)c; ml->config.pq_handshake = atoi(v[1]);',
              block,
-             r'    printf("%u %d %d\n", ml_ctrl_capver, accepted, ml->config.pq_handshake); return 0; }']
+             r'    printf("%u %d %d %d\n", ml_ctrl_capver, accepted, follow, ml->config.pq_handshake); return 0; }']
     (tmp / 'capver.c').write_text('\n'.join(lines) + '\n', encoding='utf-8')
     cc = os.environ.get('CC', 'gcc')
     for hybrid in (0, 1):
@@ -587,7 +678,8 @@ def capver_gate(tmp):
         for opt in (0, 1):
             got = subprocess.run([str(exe), str(opt)], capture_output=True, text=True, check=True).stdout.split()
             on = bool(hybrid and opt)
-            assert got == [('152' if on else '131'), str(int(on)), str(int(on))], (hybrid, opt, got)
+            follow = bool(hybrid and not opt)
+            assert got == [('152' if on else '131'), str(hybrid), str(int(follow)), str(int(on))], (hybrid, opt, got)
 
 
 def main():
@@ -615,8 +707,9 @@ def main():
                 raise SystemExit(f'mutant not detected: {label}')
     print('wg hybrid: ' + out.stdout.strip().split(': ', 1)[1] +
           '; ML-KEM-768 seed/encaps/decaps match the reference, invalid key refused; '
-          'interop with the Python reference both roles (retry bit mirrored, keys agree); 2 mutants caught; '
-          'capability 152 only with the option on in a hybrid image')
+          'interop with the Python reference both roles (retry bit mirrored, keys agree, spare key pair); '
+          'spare key pair used once and refilled; 2 mutants caught; '
+          'capability 152 only with the option on in a hybrid image; off: follow mode answers either kind and alternates its own')
 
 
 if __name__ == '__main__':

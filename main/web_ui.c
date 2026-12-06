@@ -3707,6 +3707,30 @@ static esp_err_t tailscale_handler(httpd_req_t *req)
             }
         }
     }
+    /* Hybrid post-quantum handshake: ML-KEM-768 compute time per operation
+     * (milliseconds, one decimal) since boot; only once one has run. */
+    {
+        microlink_pq_stats_t pq;
+        if (microlink_get_pq_stats(tailscale_get_microlink(), &pq) == ESP_OK &&
+            (pq.keypair.count || pq.encaps.count || pq.decaps.count)) {
+            cJSON *pqj = cJSON_AddObjectToObject(runtime, "pq_kem");
+            const struct { const char *name; const microlink_pq_op_t *op; } ops[] = {
+                { "keypair", &pq.keypair }, { "encaps", &pq.encaps }, { "decaps", &pq.decaps } };
+            for (size_t i = 0; pqj && i < sizeof ops / sizeof ops[0]; i++) {
+                cJSON *o = cJSON_AddObjectToObject(pqj, ops[i].name);
+                if (!o) break;
+                cJSON_AddNumberToObject(o, "count",   ops[i].op->count);
+                cJSON_AddNumberToObject(o, "last_ms", ops[i].op->last_us / 100 / 10.0);
+                cJSON_AddNumberToObject(o, "avg_ms",  ops[i].op->avg_us  / 100 / 10.0);
+                cJSON_AddNumberToObject(o, "max_ms",  ops[i].op->max_us  / 100 / 10.0);
+            }
+            if (pqj && pq.keccak_asm) {
+                cJSON_AddStringToObject(pqj, "keccak", pq.keccak_asm > 0 ? "assembly" : "c");
+                cJSON_AddNumberToObject(pqj, "keccak_cycles_c",   pq.keccak_cycles_c);
+                cJSON_AddNumberToObject(pqj, "keccak_cycles_asm", pq.keccak_cycles_asm);
+            }
+        }
+    }
     cJSON_AddStringToObject(runtime, "startup_error", tailscale_start_error() == ESP_OK ? "" : esp_err_to_name(tailscale_start_error()));
     cJSON_AddBoolToObject(runtime, "startup_retrying", tailscale_start_retrying());
     cJSON_AddItemToObject(root, "runtime", runtime);

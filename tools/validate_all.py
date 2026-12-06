@@ -176,6 +176,7 @@ def main():
         run('settings-search',['node','tools/test_settings_search.cjs'])
         run('network-ap-ui',['node','tools/test_network_ap_ui.cjs'])
         run('mesh-relay-ui',['node','tools/test_mesh_relay_ui.cjs'])
+        run('pq-ui',['node','tools/test_pq_ui.cjs'])
         run('setup-crypto',['node','tools/test_setup_crypto.cjs'])
         run('first-boot-ui',['node','tools/test_first_boot_ui.cjs'],900)
         run('site-browser',['node','tools/test_site_browser.cjs'],600)
