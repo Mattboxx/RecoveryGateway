@@ -3735,6 +3735,10 @@ static esp_err_t tailscale_handler(httpd_req_t *req)
                 cJSON_AddNumberToObject(pqj, "ntt_cycles", pq.bench_ntt);
                 cJSON_AddNumberToObject(pqj, "invntt_cycles", pq.bench_invntt);
             }
+            if (pqj) {
+                cJSON_AddNumberToObject(pqj, "spare_used", pq.spare_used);
+                cJSON_AddNumberToObject(pqj, "matrix_cache_hits", pq.matrix_hits);
+            }
         }
     }
     cJSON_AddStringToObject(runtime, "startup_error", tailscale_start_error() == ESP_OK ? "" : esp_err_to_name(tailscale_start_error()));

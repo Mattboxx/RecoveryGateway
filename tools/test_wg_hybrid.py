@@ -292,22 +292,42 @@ static int selftest(void) {
     }
     assert(done && fails >= 6);   /* every allocation of a handshake failed once */
     /* Spare (pre-generated) key pair: made once, used by exactly one
-     * initiation, wiped; the next initiation generates its own. A failed
-     * allocation leaves it empty and a later fill works. */
+     * initiation, wiped; the next initiation generates its own. Its
+     * transposed matrix is computed with it, and the initiator's
+     * decapsulation uses it once. Every allocation failure of a first fill:
+     * the pair fails cleanly (empty, a later fill works), except the matrix
+     * buffer, whose failure only loses the speed-up. */
     wg_kem_stats_t s0, s1, s2, s3;
     wg_kem_get_stats(&s0);
-    fail_at = 0; nalloc = 0;
-    assert(!wg_kem_spare_fill());
-    fail_at = -1;
-    assert(wg_kem_spare_fill() && wg_kem_spare_fill());
+    int f = 0;
+    for (;; f++) {
+        fail_at = f; nalloc = 0;
+        bool r = wg_kem_spare_fill();
+        fail_at = -1;
+        if (r) break;
+        assert(f < 100);
+    }
+    assert(f >= 3 && nalloc == f + 1);       /* only the last one (the matrix buffer) failed */
+    assert(wg_kem_spare_fill());             /* already ready: no new pair */
     wg_kem_get_stats(&s1);
     assert(s1.count[WG_KEM_OP_KEYPAIR] == s0.count[WG_KEM_OP_KEYPAIR] + 1);
     now_ms += 10000; assert(hybrid_handshake(ab, ba, false));
     wg_kem_get_stats(&s2);
-    assert(s2.spare_used == s0.spare_used + 1 && s2.count[WG_KEM_OP_KEYPAIR] == s1.count[WG_KEM_OP_KEYPAIR]);
+    assert(s2.spare_used == s0.spare_used + 1 && s2.matrix_hits == s0.matrix_hits);   /* no matrix: computed */
+    assert(wg_kem_spare_fill());             /* now with the matrix buffer */
     now_ms += 10000; assert(hybrid_handshake(ab, ba, false));
     wg_kem_get_stats(&s3);
-    assert(s3.spare_used == s2.spare_used && s3.count[WG_KEM_OP_KEYPAIR] == s2.count[WG_KEM_OP_KEYPAIR] + 1);
+    assert(s3.spare_used == s2.spare_used + 1 && s3.matrix_hits == s2.matrix_hits + 1);
+    assert(s3.count[WG_KEM_OP_KEYPAIR] == s2.count[WG_KEM_OP_KEYPAIR] + 1);
+    now_ms += 10000; assert(hybrid_handshake(ab, ba, false));
+    wg_kem_get_stats(&s1);
+    assert(s1.spare_used == s3.spare_used && s1.matrix_hits == s3.matrix_hits);       /* own pair */
+    assert(s1.count[WG_KEM_OP_KEYPAIR] == s3.count[WG_KEM_OP_KEYPAIR] + 1);
+    /* The buffer is kept: the next fill caches again and is used once. */
+    assert(wg_kem_spare_fill());
+    now_ms += 10000; assert(hybrid_handshake(ab, ba, false));
+    wg_kem_get_stats(&s2);
+    assert(s2.matrix_hits == s1.matrix_hits + 1 && s2.spare_used == s1.spare_used + 1);
     printf("selftest ok: %d allocation failure points\n", fails);
     free(A.handshakes); free(B.handshakes); free(C.handshakes);
     for (int i = 0; i < WIREGUARD_MAX_PEERS; i++) { free(A.kem[i]); free(B.kem[i]); }
@@ -737,7 +757,7 @@ def main():
     print('wg hybrid: ' + out.stdout.strip().split(': ', 1)[1] +
           '; ML-KEM-768 seed/encaps/decaps match the reference, invalid key refused; '
           'interop with the Python reference both roles (retry bit mirrored, keys agree, spare key pair); '
-          'spare key pair used once and refilled; 2 mutants caught; '
+          'spare key pair used once and refilled, its precomputed matrix used by the decapsulation (allocation failure tolerated); 2 mutants caught; '
           'capability 152 only with the option on in a hybrid image; off: follow mode answers either kind and alternates its own; default on (absent key), explicit off kept')
 
 
