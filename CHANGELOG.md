@@ -6,6 +6,14 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Fixed
+
+- After an update that turns the post-quantum handshake on, a Tailscale
+  client that still sees the gateway's old capability could not connect until
+  it reconnected to Tailscale. The gateway now answers a handshake of either
+  kind from a known peer; its own handshakes stay post-quantum with peers
+  that support it.
+
 ## [3.1.5] - 2026-12-06
 
 ### Added

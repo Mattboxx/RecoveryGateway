@@ -16,8 +16,10 @@ in both roles:
   >= q is refused by C (and by Python);
 - an initiation whose ML-KEM key fails the FIPS 203 check is refused, with no
   response;
-- C to C: keys agree and sessions are marked hybrid; classic/hybrid mismatch
-  refused both ways (as the reference: HasKEM != hybridHandshake); hybrid
+- C to C: keys agree and sessions are marked hybrid; an initiator never
+  creates the other kind, a responder answers a peer with a stale view either
+  way (Mattboxx; the reference refuses, HasKEM != hybridHandshake), a pending
+  handshake takes no response of the other kind; hybrid
   lengths ignored until accepted; retry bit only on handshakes; tampered KEM
   fields refused, a forged response leaves the pending handshake usable;
   replay refused; key buffers zeroed after use and on clear, allocated only
@@ -166,19 +168,26 @@ static int selftest(void) {
     assert(hybrid_handshake(ab, ba, true));
     assert(!memcmp(ab->curr_keypair.sending_key, resp_keys(ba)->receiving_key, 32));
 
-    /* Mismatch both ways is refused, as the reference (HasKEM != hybridHandshake). */
+    /* A stale view of the other side's capability: an initiator never creates
+     * the other kind; the responder answers the authenticated peer's own
+     * choice (Mattboxx; the reference refuses, HasKEM != hybridHandshake). */
     now_ms += 10000;
     struct message_handshake_initiation_hybrid hi; struct message_handshake_response_hybrid hr;
     assert(!wireguard_create_handshake_initiation(&A, ab, &ci));            /* hybrid peer: no classic */
-    ab->hybrid = false;
-    assert(wireguard_create_handshake_initiation(&A, ab, &ci));
-    assert(wireguard_process_initiation_message(&B, &ci) == NULL);         /* B expects hybrid */
+    ab->hybrid = false;                                                     /* A still believes B classic */
+    assert(handshake_kind(&A, ab, &B, ba, false));                          /* B (hybrid) answers classic */
+    assert(!ab->curr_keypair.hybrid && !resp_keys(ba)->hybrid && ba->hybrid);
+    assert(!memcmp(ab->curr_keypair.sending_key, resp_keys(ba)->receiving_key, 32));
     assert(!wireguard_create_handshake_initiation_hybrid(&A, ab, &hi, false)); /* classic peer: no hybrid */
-    ab->hybrid = true; ba->hybrid = false;
-    assert(wireguard_create_handshake_initiation_hybrid(&A, ab, &hi, false));
-    assert(wireguard_process_initiation_hybrid(&B, &hi) == NULL);           /* B expects classic */
+    ab->hybrid = true; ba->hybrid = false;                                  /* B still believes A classic */
+    now_ms += 10000;
+    assert(handshake_kind(&A, ab, &B, ba, true));                           /* B answers hybrid */
+    assert(ab->curr_keypair.hybrid && resp_keys(ba)->hybrid);
+    assert(!memcmp(ab->curr_keypair.sending_key, resp_keys(ba)->receiving_key, 32));
     ba->hybrid = true;
     /* A's pending hybrid handshake does not take a classic response. */
+    now_ms += 10000;
+    assert(wireguard_create_handshake_initiation_hybrid(&A, ab, &hi, false));
     assert(!wireguard_process_handshake_response(&A, ab, &cr));
 
     /* Tampered KEM field in the initiation: refused. */
@@ -218,18 +227,16 @@ static int selftest(void) {
     /* Follow mode (our option off; the control server still announces 152 to
      * peers): A answers a capable peer in the kind it initiates, and its own
      * initiations start with the last session's kind and switch on every
-     * unanswered retransmission. Strict mode refuses the same messages. */
-    struct message_handshake_initiation_hybrid fhi;
+     * unanswered retransmission. A hybrid initiation is answered in either
+     * mode, also from a peer believed not capable (stale view). */
     ab->hybrid = false; ab->hybrid_capable = true; ab->hybrid_last = false; ab->handshake_attempts = 0;
     ba->hybrid = true;
     now_ms += 10000;
-    assert(wireguard_create_handshake_initiation_hybrid(&B, ba, &fhi, false));
-    assert(wireguard_process_initiation_hybrid(&A, &fhi) == NULL);          /* strict: refused */
+    assert(handshake_kind(&B, ba, &A, ab, true));                           /* strict: answered */
     wireguard_hybrid_follow(true);
     ab->hybrid_capable = false;
     now_ms += 10000;
-    assert(wireguard_create_handshake_initiation_hybrid(&B, ba, &fhi, false));
-    assert(wireguard_process_initiation_hybrid(&A, &fhi) == NULL);          /* follow, peer not capable */
+    assert(handshake_kind(&B, ba, &A, ab, true));                           /* follow, believed not capable */
     ab->hybrid_capable = true;
     now_ms += 10000;
     assert(handshake_kind(&B, ba, &A, ab, true));                           /* peer believes hybrid: answered */
@@ -243,11 +250,12 @@ static int selftest(void) {
     ab->handshake_attempts = 0;
     now_ms += 10000;
     assert(handshake_kind(&A, ab, &B, ba, true) && ab->curr_keypair.hybrid);
-    /* The peer now expects classic (its view of us updated): the hybrid
-     * attempt is refused, the retransmission is classic and completes. */
+    /* The peer now expects classic (its view of us updated): this C peer
+     * still answers the hybrid attempt (stale views are tolerated); a
+     * reference peer refuses it, and then the retransmission is classic. */
     ba->hybrid = false;
     now_ms += 10000;
-    assert(!handshake_kind(&A, ab, &B, ba, true));
+    assert(handshake_kind(&A, ab, &B, ba, true) && ab->curr_keypair.hybrid);
     ab->handshake_attempts = 1;
     now_ms += 10000;
     assert(handshake_kind(&A, ab, &B, ba, false));

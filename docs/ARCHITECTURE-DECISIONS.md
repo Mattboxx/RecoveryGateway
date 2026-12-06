@@ -719,3 +719,21 @@ hardware measurements are pending.
   device before first use, C fallback), scheduled without load-use stalls.
   Host check: `tools/test_keccak_xtensa.py` (interpreter, hashlib reference,
   mutants, stall model).
+
+### Amendment 2026-12-06 (3.1.6): responders tolerate a stale view
+
+- **Observed:** after an update from 3.1.4 to 3.1.5 a node in another tailnet
+  was unreachable from one client until that client reconnected to
+  Tailscale; another client with a fresh netmap reached it at once. Likely
+  (not proven): the client still saw `Cap` 131 and sent classic initiations,
+  which the node, now strict and hybrid toward that peer, refused, while the
+  client refused the node's hybrid initiations.
+- **Decision:** a responder answers an authenticated initiation of either kind
+  from any known peer, in both modes; the reference refuses a mismatch
+  (`HasKEM != hybridHandshake`). Initiators are unchanged: with the option on
+  this node only initiates hybrid toward a capable peer and never falls back,
+  so an attacker who drops packets cannot obtain a classic session; a classic
+  initiation needs the peer's static key. The cost: a peer that itself chose
+  classic gets a classic session for that handshake. Host check:
+  `tools/test_wg_hybrid.py` (stale views both ways; a pending handshake still
+  takes no response of the other kind).
