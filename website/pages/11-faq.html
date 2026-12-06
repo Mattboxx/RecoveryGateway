@@ -18,6 +18,9 @@ schema: faq
 <details><summary>Is this an official Tailscale client?</summary>
 <p>No. It is community firmware built on the microlink stack, compatible with Tailscale and Headscale coordination servers. It is not affiliated with Tailscale Inc.</p></details>
 
+<details><summary>Is it protected against quantum computers?</summary>
+<p>Tailnet connections, yes, with peers that support it: since firmware 3.1.5 the gateway uses Tailscale's post-quantum handshake (ML-KEM-768 with X25519) with recent Tailscale clients, on by default. Other peers keep the classic handshake. The peers table marks post-quantum sessions with PQ. See <a href="{{root}}security/#post-quantum">post-quantum Tailnet connections</a>.</p></details>
+
 <details><summary>Does it work with Headscale?</summary>
 <p>Headscale is supported through a custom login server and pre-auth key. Compatibility depends on server version and policy features; follow the <a href="{{repo}}/blob/Main/docs/HEADSCALE.md">Headscale guide</a>. HTTPS servers need a certificate from a public CA; self-signed certificates are not supported.</p></details>
 

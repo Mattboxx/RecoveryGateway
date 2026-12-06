@@ -1,7 +1,7 @@
 <!--
 slug: security/
 title: Security
-description: Security model of RecoveryGateway: authentication, request screening, Tailnet authorization, source filters, update trust and known limits.
+description: Security model of RecoveryGateway: authentication, request screening, Tailnet authorization, post-quantum handshake, source filters, update trust and known limits.
 group: Project
 order: 10
 -->
@@ -25,6 +25,18 @@ order: 10
   <li>A Service Gateway source CIDR filters addresses; it does not prove who the client is. Prefer <code>/32</code>.</li>
   <li>Peers see the ESP32's tailnet identity and apply their own ACLs.</li>
   <li>No claim of full official-client policy parity; see <a href="{{repo}}/blob/Main/docs/TAILNET-AUTHORIZATION.md">Tailnet authorization</a>.</li>
+</ul>
+
+<h2 id="post-quantum">Post-quantum Tailnet connections</h2>
+<p>Since firmware 3.1.5 the gateway supports Tailscale's post-quantum WireGuard handshake. The classic handshake agrees on keys with X25519 only; a future quantum computer could break it and decrypt traffic recorded today ("harvest now, decrypt later"). The hybrid handshake adds ML-KEM-768 (NIST FIPS 203) on top of X25519, the same scheme recent Tailscale clients use: an attacker would have to break both.</p>
+<ul>
+  <li><strong>With which peers:</strong> recent Tailscale clients that announce support. Other peers keep the classic handshake. DERP relays only forward encrypted packets.</li>
+  <li><strong>How to check:</strong> the peers table under <strong>Tailscale</strong> marks post-quantum sessions with <strong>PQ</strong>.</li>
+  <li><strong>On by default:</strong> also after an update; a setting you switched off stays off. Switch it under <strong>Tailscale → Post-quantum handshake</strong>; the change applies after a restart. With the option off, the gateway still answers peers that keep using it.</li>
+  <li><strong>No forced downgrade:</strong> with the option on, the gateway's own handshakes to capable peers are always post-quantum, with no fallback. Since 3.1.6 it also answers a classic handshake from a known peer, so a client that still sees the gateway's old capability connects without reconnecting; only that peer's own key can produce such a message.</li>
+  <li><strong>Cost:</strong> ML-KEM runs on the ESP32-S3 with a pre-generated key pair and Keccak in hand-written Xtensa assembly; a handshake takes about 5 ms longer, about every two minutes while a peer is active. Data packets are unchanged: they keep WireGuard's ChaCha20-Poly1305 encryption.</li>
+  <li><strong>Scope:</strong> it covers Tailnet traffic between peers. The connection to the coordination server, the local Web UI and integrations such as MQTT keep their own encryption. ML-KEM comes from <a href="https://github.com/pq-code-package/mlkem-native" rel="noopener">mlkem-native</a>; this is not a certification.</li>
+  <li><strong>Downgrades:</strong> returning to 3.1.4 or earlier after the handshake was on stops Tailnet traffic with recent Tailscale clients; LAN access and updates keep working.</li>
 </ul>
 
 <h2>Updates</h2>
