@@ -16,7 +16,11 @@ Next, in order:
    hash matches the tested image). MicroLink `mattboxx` and
    `fix/reassembly-direction-isolation` fast-forwarded to the documented
    source (f294863); notices PR follows.
-2. Further speed, measured first: NTT/inverse NTT/base multiplication in
+2. 3.1.6 (branch `feat/pq-stale-peer-316`, local): responders accept either
+   handshake kind from known peers; GitHub updates get a 600 s limit, one
+   retry after transient failures and failure reasons in history. Before a
+   release: full offline campaign, then PR, owner-reported CI.
+3. Further speed, measured first: NTT/inverse NTT/base multiplication in
    assembly (mlkem-native arith back-end; PIE SIMD would be the large win,
    with the largest risk).
 3. Validation environment note: `LWIP_SOURCE` is the SDK's
