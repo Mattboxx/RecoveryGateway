@@ -17,10 +17,13 @@ Next, in order:
    the documented source (f294863); notices PR follows. With 3.1.6, `mattboxx`
    is MicroLink's only release branch (`.gitmodules` tracks it); merged and
    superseded branches are deleted from both repositories.
-2. 3.1.6 (branch `feat/pq-stale-peer-316`, local): responders accept either
-   handshake kind from known peers; GitHub updates get a 600 s limit, one
-   retry after transient failures and failure reasons in history. Before a
-   release: full offline campaign, then PR, owner-reported CI.
+2. Done 2026-12-06: 3.1.6 released as Latest (PR 62 merged as 4e21914;
+   9 assets, digests match; Pages installer hash matches the tested image).
+   Responders accept either handshake kind from known peers; GitHub updates
+   get a 600 s limit, one retry and failure history. Obsolete branches are
+   deleted: GitHub keeps only RecoveryGateway `Main` and MicroLink
+   `mattboxx`. Local branches with commits not in Main were kept. This record
+   (branch `docs/release-316-record`) goes out with the next PR.
 3. Further speed, measured first: NTT/inverse NTT/base multiplication in
    assembly (mlkem-native arith back-end; PIE SIMD would be the large win,
    with the largest risk).

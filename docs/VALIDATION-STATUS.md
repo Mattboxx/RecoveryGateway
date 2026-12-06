@@ -76,6 +76,19 @@ internal static RAM.
   history) and updater frame budgets PASS. Stale-view interop with a real
   client and the retry path on a device remain unexercised.
 
+- **3.1.6 release (2026-12-06):** source cf3ada1 (MicroLink 72587b4),
+  firmware SHA-256 `e0a3b8fe…c959`, provenance PASS against clean checkouts.
+  `validate_all.py --build --browser` 188/188 PASS (site checks re-run after
+  staging the installer). Board A: exact image in slot 1 (rollback 3.1.6-dev.2
+  in slot 0), self-confirmed (state VALID), Tailnet connected, 3 of 4 online
+  peers on hybrid sessions (decaps/encaps avg 4.8/4.9 ms, Keccak assembly),
+  GitHub check correct. Sensitive scans: main repo 0 findings; MicroLink
+  history only the known upstream example placeholders. PR 62 merged
+  (4e21914) after six green CI checks; v3.1.6 is Latest with 9 assets whose
+  digests match; Pages serves the 3.1.6 installer with the tested firmware
+  hash. Stale-view interop with a real client and the retry path on a device
+  remain unexercised.
+
 ## Current increment
 
 The source includes bounded multicast relay, accepted-subnet TCP tuple handling,
