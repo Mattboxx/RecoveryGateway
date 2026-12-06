@@ -39,10 +39,21 @@ internal static RAM.
   tunnel HTTP/ICMP 100 % lost. 3.1.4 booted from slot 0 failed the same way.
 - **Off (dev.3, follow mode):** tunnel HTTP 200 within ~30 s of boot; ping
   20/20, average 7 ms.
-- **dev.4** (default on, scheduled assembly Keccak: 13 204 instructions, no
-  load-use stalls in the host model): booted, tunnel HTTP 200 with the stored
-  setting off. Device Keccak cycles and the on-mode regression wait for an
-  authenticated web session.
+- **dev.4–dev.7** (default on, scheduled assembly Keccak: 13 204 instructions,
+  no load-use stalls in the host model): Keccak permutation 13 251 cycles on
+  the device (C 25 295; the same with the state in internal RAM, so PSRAM
+  placement does not matter), fastest of 16 runs. Follow mode (stored off):
+  all three online peers on hybrid sessions. On (dev.6): tunnel up at boot,
+  5-minute ping 300/300, average 8 ms, maximum 111 ms.
+- **Where the time goes (dev.7, 240 MHz):** Keccak permutations per operation
+  43 (key pair), 44 (encapsulation), 53 (decapsulation), i.e. 2.4–2.9 ms;
+  matrix generation 430 k cycles (1.8 ms, mostly Keccak); NTT 20 k, inverse
+  NTT 38 k cycles. Minimum wall time per operation (includes preemption):
+  key pair 5.6 ms (background, priority 2), encapsulation 5.0 ms,
+  decapsulation 5.9 ms (dev.2 with C Keccak: averages 5.7 / 6.0 / 6.9 ms).
+- **dev.8:** the spare pair's transposed matrix is precomputed in the
+  background, removing the matrix generation (~1.8 ms) from the initiator's
+  decapsulation; device measurement pending.
 
 ## Current increment
 

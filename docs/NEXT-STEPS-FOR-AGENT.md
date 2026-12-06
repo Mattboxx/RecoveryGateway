@@ -10,12 +10,12 @@ follow mode when off). 3.1.5-dev.4 runs on board A (slot 1; 3.1.4 in slot 0).
 See VALIDATION-STATUS and the ADR amendment of 2026-12-06.
 
 Next, in order:
-1. With an authenticated web session on board A: read `runtime.pq_kem`
-   (assembly Keccak cycles vs C, per-operation ms), switch the option on,
-   restart, confirm "PQ" sessions with the PC/iPhone and a 5-minute ping.
-2. Further speed only if measured worthwhile: cached A^T matrix for the
-   spare key pair (decapsulation), NTT assembly via mlkem-native's arith
-   backend.
+1. With an authenticated web session on board A (dev.8): read
+   `runtime.pq_kem` (`matrix_cache_hits`, decapsulation `min_ms`) after a few
+   board-initiated handshakes.
+2. Further speed, measured first: NTT/inverse NTT/base multiplication in
+   assembly (mlkem-native arith back-end; PIE SIMD would be the large win,
+   with the largest risk); a Keccak round with fewer D loads.
 3. Full offline validation (`validate_all.py --build --browser`).
 4. Only then a beta, with the owner's authorization.
 
