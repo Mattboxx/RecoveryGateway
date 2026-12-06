@@ -41,6 +41,12 @@
 #define POLL_RETRY_FIRST_US (300LL * 1000000)
 #define POLL_RETRY_MAX_US (3600LL * 1000000)
 #define WORKER_STACK 16384
+/* Whole-image limit. A 2.7 MB image measured about 70 s on board A over
+ * Wi-Fi (flash writes included); slower links need far more than 180 s.
+ * Stalls are still cut after 30 s without data. */
+#define DOWNLOAD_TOTAL_US (600LL * 1000000)
+#define INSTALL_ATTEMPTS 2
+#define RETRY_DELAY_MS 10000
 #define OTA_NOINLINE __attribute__((noinline))
 static StaticSemaphore_t s_lock_storage;
 static SemaphoreHandle_t s_lock;
@@ -270,25 +276,35 @@ timed_out:
     return -1;
 }
 
+/* Set by install_release() when a retry cannot help: a rejected image, a
+ * disallowed URL, another writer, or an SDK transaction left uncleaned. */
+static bool s_install_fatal;
+/* The automatic retry reuses the snapshot its first attempt took. */
+static bool s_install_retrying;
+
 static OTA_NOINLINE bool install_release(void)
 {
+    s_install_fatal = true;
     ota_remote_state_t state; ota_remote_get_state(&state);
     if (!state.checked || !state.update_available) return false;
     if (!ota_writer_try_acquire()) { status_set("Another firmware upload is active"); return false; }
+    s_install_fatal = false;
     bool success = false;
     bool cleanup_failed = false;
     esp_ota_handle_t writer = 0;
     char url[192];
     const char *repo = ota_repo(state.repo);
-    if (!repo) { ota_writer_release(); return false; }
+    if (!repo) { s_install_fatal = true; ota_writer_release(); return false; }
     snprintf(url, sizeof url, "https://github.com/%s/releases/download/%s/%s", repo, state.latest_version, state.asset);
     http_buffer_t b = {.location = malloc(2048)};
     unsigned char *buffer = malloc(2048);
     esp_http_client_handle_t client = NULL;
     mbedtls_md_context_t hash; mbedtls_md_init(&hash);
     status_set("Downloading verified firmware");
-    if (!b.location || !buffer || !ota_download_url_allowed_for(url, state.asset)) goto done;
-    settings_snapshot_before_update(SNAP_UPDATE);   /* when switched on; never blocks the update */
+    if (!b.location || !buffer) goto done;
+    if (!ota_download_url_allowed_for(url, state.asset)) { s_install_fatal = true; goto done; }
+    if (!s_install_retrying)
+        settings_snapshot_before_update(SNAP_UPDATE);   /* when switched on; never blocks the update */
     client = http_client(url, &b);
     if (!client) goto done;
     bool opened = false;
@@ -299,19 +315,22 @@ static OTA_NOINLINE bool install_release(void)
         int code = esp_http_client_get_status_code(client);
         if (code == 200 && length == state.asset_size) { opened = true; break; }
         esp_http_client_close(client);
-        if ((code != 301 && code != 302 && code != 303 && code != 307 && code != 308) ||
-            !ota_download_url_allowed_for(b.location, state.asset) || esp_http_client_set_url(client, b.location) != ESP_OK) break;
+        if (code != 301 && code != 302 && code != 303 && code != 307 && code != 308) break;
+        if (!ota_download_url_allowed_for(b.location, state.asset)) { s_install_fatal = true; break; }
+        if (esp_http_client_set_url(client, b.location) != ESP_OK) break;
     }
     if (!opened || (mbedtls_md_setup(&hash, mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), 0) || mbedtls_md_starts(&hash)) != 0) goto done;
     size_t used = 0;
     const size_t prefix = sizeof(esp_image_header_t) + sizeof(esp_image_segment_header_t) + sizeof(esp_app_desc_t);
-    int64_t deadline = esp_timer_get_time() + 180LL * 1000000;
+    int64_t deadline = esp_timer_get_time() + DOWNLOAD_TOTAL_US;
     while (used < prefix) {
         int n = download_read(client, buffer + used, prefix - used, deadline);
         if (n <= 0) goto done;
         used += (size_t)n;
     }
-    if (!image_matches(buffer, used, state.latest_version)) { status_set("Rejected: wrong board, firmware or version"); goto done; }
+    if (!image_matches(buffer, used, state.latest_version)) {
+        s_install_fatal = true; status_set("Rejected: wrong board, firmware or version"); goto done;
+    }
     const esp_partition_t *target = ota_flash_next_partition();
     if (!target || state.asset_size > target->size || ota_flash_begin(target, state.asset_size, &writer) != ESP_OK) goto done;
     if (mbedtls_md_update(&hash, buffer, used) != 0 || ota_flash_write(writer, buffer, used) != ESP_OK) goto done;
@@ -355,12 +374,36 @@ done:
     } else {
         /* A failed dispatch/abort must not admit another writer over a still
          * active SDK transaction. Keep exclusion until an explicit restart. */
-        if (cleanup_failed) status_set("OTA cleanup failed; restart before retrying");
+        if (cleanup_failed) { s_install_fatal = true; status_set("OTA cleanup failed; restart before retrying"); }
         else ota_writer_release();
-        ota_remote_get_state(&state);
-        if (!strncmp(state.status, "Downloading", 11)) status_set("Install failed; running firmware unchanged");
+        ota_remote_state_t now; ota_remote_get_state(&now);
+        if (!strncmp(now.status, "Downloading", 11)) {
+            status_set("Install failed; running firmware unchanged");
+            ota_remote_get_state(&now);
+        }
+        /* Keep the reason after the status line moves on or the device restarts. */
+        history_event(HIST_EV_UPDATE, HIST_WARN, "GitHub install of %s failed: %s", state.latest_version, now.status);
     }
     return success;
+}
+
+/* A transient failure (network, TLS, DNS, timeout, flash dispatch, a damaged
+ * transfer) is retried once from the start: new connection, new hash, the
+ * same release digest. Never after a fatal one (see s_install_fatal). */
+static OTA_NOINLINE bool install_release_with_retry(void)
+{
+    for (int attempt = 1; ; ++attempt) {
+        s_install_retrying = attempt > 1;
+        bool installed = install_release();
+        s_install_retrying = false;
+        if (installed) return true;
+        if (s_install_fatal || attempt >= INSTALL_ATTEMPTS) return false;
+        ota_remote_state_t state; ota_remote_get_state(&state);
+        if (state.restart_pending || !state.checked || !state.update_available) return false;
+        status_set("Download failed; retrying in 10 seconds");
+        vTaskDelay(pdMS_TO_TICKS(RETRY_DELAY_MS));
+        status_set("Downloading verified firmware (second attempt)");
+    }
 }
 
 typedef struct {
@@ -423,7 +466,7 @@ static void worker_step(ota_schedule_t *schedule, uint32_t bits)
             if (fresh) {
                 ota_remote_get_state(&state);
                 if (state.update_available) {
-                    (void)install_release();
+                    (void)install_release_with_retry();
                     schedule->last_install = esp_timer_get_time();
                 }
             }

@@ -16,6 +16,8 @@ source = (ROOT / 'main/ota_remote.c').read_text()
 selector = 'bool ota_remote_select_release' + source.split('bool ota_remote_select_release', 1)[1].split('typedef struct { char *body', 1)[0]
 schedule_start = 'typedef struct {\n    int64_t next_poll;'
 installer = 'static bool image_matches' + source.split('static bool image_matches', 1)[1].split(schedule_start, 1)[0]
+installer = '\n'.join(line for line in source.splitlines() if line.startswith((
+    '#define DOWNLOAD_TOTAL_US ', '#define INSTALL_ATTEMPTS ', '#define RETRY_DELAY_MS '))) + '\n' + installer
 request = 'esp_err_t ota_remote_request' + source.split('esp_err_t ota_remote_request', 1)[1].split('\n}', 1)[0] + '\n}'
 writer_source = (ROOT / 'main/ota.c').read_text()
 writer = 'static portMUX_TYPE s_writer_lock' + writer_source.split('static portMUX_TYPE s_writer_lock', 1)[1].split('esp_err_t ota_upload_handler', 1)[0]
@@ -72,7 +74,8 @@ static int fault; /* 1 length,2 prefix EOF,3 hash,4 begin,5 write,6 end,7 boot,8
 typedef struct { char *body; size_t used; bool overflow; char *location; } http_buffer_t;
 typedef http_buffer_t *esp_http_client_handle_t;
 static esp_http_client_handle_t http_client(const char *url,http_buffer_t *b) { assert(ota_download_url_allowed(url)); return b; }
-static int esp_http_client_open(esp_http_client_handle_t c,int n) { (void)c;(void)n; opens++; return ESP_OK; }
+static int failed_opens; /* the next N opens fail (transient connection error) */
+static int esp_http_client_open(esp_http_client_handle_t c,int n) { (void)c;(void)n; opens++; offset=0; if(failed_opens>0){failed_opens--;return -1;} return ESP_OK; }
 static int64_t esp_http_client_fetch_headers(esp_http_client_handle_t c) {
     if(opens==1 && (fault==10 || fault==11)) strlcpy(c->location,fault==10?"https://evil.example/file":"https://release-assets.githubusercontent.com/github-production-release-asset/1/blob?sig=fixture",2048);
     return fault==1?1023:1024;
@@ -92,7 +95,7 @@ static int esp_http_client_read(esp_http_client_handle_t c,char *b,int length) {
     if(fault==24 && reads<=3) {errno=EINTR;return -1;}
     if(fault==25) {errno=ECONNRESET;return -1;}
     if(fault==26) {errno=EAGAIN;return -0x7000;} /* fatal TLS code, never hidden */
-    if(fault==27)clock_us+=200000000; /* deadline crossed during a read */
+    if(fault==27)clock_us+=700000000; /* deadline (600 s) crossed during a read */
     if(fault==28&&reads==1){errno=EAGAIN;return 0;}
     if(fault==28&&reads==2)return 0; /* stale errno must not turn EOF into a retry */
     if(fault==29&&reads<=2){errno=EAGAIN;return -1;}
@@ -115,8 +118,9 @@ static int64_t esp_timer_get_time(void) { clock_us+=fault==12?200000000:100; ret
 #define SNAP_UPDATE 2
 #define HIST_EV_UPDATE 3
 #define HIST_INFO 0
-static int history_lines;
-static void history_event(int k,int l,const char *f,...) { (void)k;(void)l;(void)f; history_lines++; }
+#define HIST_WARN 1
+static int history_lines, history_warns;
+static void history_event(int k,int l,const char *f,...) { (void)k;(void)f; history_lines++; if(l==HIST_WARN)history_warns++; }
 static int snapshots;
 static void settings_snapshot_before_update(uint8_t r) { assert(r==SNAP_UPDATE&&!begins&&!writes); snapshots++; }
 static esp_err_t ota_flash_begin(const esp_partition_t *p,size_t n,esp_ota_handle_t *h) { assert(p==&partition&&n==1024); begins++; if(fault==4)return -1; *h=1; return fault==16?-1:0; }
@@ -149,6 +153,7 @@ static void reset(void) {
     memcpy(image,&header,sizeof header); memcpy(image+32,&app,sizeof app);
     opens=reads=offset=begins=writes=aborts=ends=boots=restarts=releases=0;
     fault=0; clock_us=0; retry_logs=read_errors=0; s_writer_active=restart_fails=false;
+    failed_opens=0; history_lines=history_warns=0;
     worker_starts=notified=0;
 }
 static void release_row(cJSON *rows,const char *tag,bool pre,bool draft,const char *file,const char *digest,int size) {
@@ -332,7 +337,24 @@ int main(void) {
     reset();fault=27;assert(!install_release());assert(!boots&&!begins&&read_errors==1&&!s_writer_active&&strstr(s_state.status,"total time"));
     reset();fault=28;assert(!install_release());assert(reads==2&&!boots&&!begins&&retry_logs==1&&read_errors==1&&!s_writer_active);
     reset();fault=29;assert(install_release());assert(boots==1&&restarts==1&&retry_logs==1&&!read_errors);
-    puts("PASS: real-C fork version/channel/release selection, digest/URL guards, transient TLS/HTTP pauses, idle/total deadlines, fatal/EOF rejection, exclusive writer, redirects, download/hash/image/flash failure cleanup and commit-before-reboot");
+    /* Every failure leaves its reason in the event history. */
+    reset();fault=25;assert(!install_release()&&history_warns==1);
+    reset();assert(install_release()&&!history_warns);
+    /* One automatic retry after a transient failure, from a new connection. */
+    snapshots=0;reset();failed_opens=1;assert(install_release_with_retry());
+    assert(opens==2&&boots==1&&restarts==1&&history_warns==1&&clock_us>=10000000&&snapshots==1);
+    reset();failed_opens=2;assert(!install_release_with_retry());
+    assert(opens==2&&!boots&&!begins&&history_warns==2&&!s_writer_active);
+    reset();fault=27;assert(!install_release_with_retry()&&reads>=2&&history_warns==2&&strstr(s_state.status,"total time"));
+    snapshots=0;reset();fault=5;assert(!install_release_with_retry()&&begins==2&&aborts==2&&!s_writer_active&&snapshots==1);  /* flash write */
+    /* No retry when it cannot help. */
+    reset();image[12]=1;assert(!install_release_with_retry()&&opens==1&&!begins&&history_warns==1);   /* wrong image */
+    reset();fault=10;assert(!install_release_with_retry()&&opens==1&&!begins);                         /* disallowed redirect */
+    reset();assert(ota_writer_try_acquire());assert(!install_release_with_retry()&&!opens);ota_writer_release();
+    reset();fault=14;assert(!install_release_with_retry()&&begins==1&&s_writer_active);                 /* cleanup failed */
+    ota_writer_release();
+    reset();s_state.update_available=false;assert(!install_release_with_retry()&&!opens);
+    puts("PASS: real-C fork version/channel/release selection, digest/URL guards, transient TLS/HTTP pauses, idle/total deadlines, fatal/EOF rejection, exclusive writer, redirects, download/hash/image/flash failure cleanup and commit-before-reboot; failure reasons in history, one retry after transient failures only");
 }
 '''
 for variant in ([],):
@@ -483,7 +505,7 @@ static bool check_release(void){
     s_state.checked=server_ok;s_state.update_available=server_ok && available;
     return server_ok;
 }
-static bool install_release(void){
+static bool install_release_with_retry(void){
     assert(!lock && s_state.busy && s_state.checked && s_state.update_available);
     installs++;return true;
 }
