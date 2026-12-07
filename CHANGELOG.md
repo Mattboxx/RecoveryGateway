@@ -23,6 +23,12 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   tasks (about 44 KB). A crash without a saved dump now says why in the
   reset history.
 
+### Changed
+
+- Built with ESP-IDF 6.1.1 (was 6.1.0): Wi-Fi fixes, including a limit on
+  authentication and association frames that could exhaust the Wi-Fi
+  transmit buffers, Wi-Fi supplicant security fixes, an HTTP server fix for
+  Content-Length truncation, and Mbed TLS 4.1.1.
 
 ## [3.1.6] - 2026-12-06
 

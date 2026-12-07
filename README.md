@@ -84,6 +84,8 @@ configuration, peers and measurements. Open an image for the full view.
   erase it. It is a copy of the device memory and can contain keys and
   passwords, so the device never sends it anywhere. A crash is reported once,
   and a crash without a saved dump says why.
+- **ESP-IDF 6.1.1.** Wi-Fi fixes (including one for transmit buffers running
+  out), Wi-Fi security fixes and Mbed TLS 4.1.1.
 
 ### Also in 3.1.6
 

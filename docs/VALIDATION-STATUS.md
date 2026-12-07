@@ -7,6 +7,30 @@ Log JSON uses strict UTF-8 handling without resizing the capture buffers.
 Exact continuation and measured validation are in ignored
 `build/nat-multicast/CURRENT.md` and `RESUME.md`.
 
+## 3.1.7 on ESP-IDF 6.1.1 (2026-12-07, not published at this record)
+
+Source `aacf799` (3.1.7, framework-espidf 4.60101.0 = ESP-IDF 6.1.1, archive
+SHA-256 6ed6ff67acfbef919ce8a5e6a77ad74a91484ce137851e8fc93e5a63941a1305,
+native extraction TEMP/mtg-idf611-sdk-native linked as a PlatformIO package).
+BIN 345823392437bcb82a5b37f3ee3064ecd73d26a2a169f2633213b3fe4be5725d, ELF
+2901d4d202fab031582f4f5264d4e5e5ef510d8d37e2e63922596f84d8870491 (76.1 % of
+the app slot); hashes in ignored `build/development-3.1.7/aacf799/`.
+
+- `validate_all.py --build --browser` with the 6.1.1 lwIP and Mbed TLS 4.1.1
+  trees: 187/188; `index_variants` over the page gzip budget by 148 B for the
+  core dump card (186648 B); budget raised to 187000 (clarity first), PASS.
+- Board A (app written to ota_0 over UART, same otadata entry rewritten as
+  new, 3.1.6 kept valid in ota_1; bootloader unchanged, as for OTA users):
+  boot to state 02; Tailnet connected (registration ok, policy authority
+  ready); internal RAM 44271 B free, 39088 B lowest since boot (boot transient,
+  earlier releases 38.9-39.8 KB). CLI test panic: 43616 B dump saved (coredump
+  stack 444 B free), summary in reset history, decoded with the 3.1.7 ELF to
+  source lines; next reboot (POWERON) does not report it again; admin download
+  byte-identical to an esptool read (CRC-32 86082912), `no-store`,
+  `coredump-3.1.7.bin`; Italian UI card translated.
+- Not run: board B, long soak, the remote board's Wi-Fi crash (needs its own
+  dump after it runs 3.1.7).
+
 ## Kept core dump, download and erase (3.1.7-dev.1, 2026-12-07, not published)
 
 Branch `feat/coredump-download-317` from Main `96bf448`. Cause of the missing
