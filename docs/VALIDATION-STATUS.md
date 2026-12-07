@@ -7,7 +7,7 @@ Log JSON uses strict UTF-8 handling without resizing the capture buffers.
 Exact continuation and measured validation are in ignored
 `build/nat-multicast/CURRENT.md` and `RESUME.md`.
 
-## 3.1.8: 4via6 forwarding to LAN hosts (issue 64, 2026-12-07)
+## 3.1.8: 4via6 forwarding to LAN hosts (issue 64, 2026-12-07, released as Latest: PR 66, merge 514f683)
 
 Source `e6152b8` (ESP-IDF 6.1.1, MicroLink `72587b4`). BIN
 842aa22b48f8dc20fee04978f53e4c448f96bc013761c645e832ea24d2e461f1, ELF

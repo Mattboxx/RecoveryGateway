@@ -4,7 +4,9 @@
 
 4via6 packets for LAN hosts other than the gateway are forwarded again
 (`PBUF_LINK`, regression `test_fourvia6_forward`). Records in
-VALIDATION-STATUS. Follow-up suggested in the issue: count link-layer drops on
+VALIDATION-STATUS. Done 2026-12-07: PR 66 merged (514f683), v3.1.8 released
+as Latest (9 assets, digests match), issue 64 closed by the merge and answered, Pages live
+with the 3.1.8 installer (hash matches the tested image). Follow-up suggested in the issue: count link-layer drops on
 the forwarding path (lwIP `LINK_STATS` lenerr) in Diagnostics.
 
 ## Current development: 3.1.7 (kept core dump, ESP-IDF 6.1.1, 2026-12-07)
