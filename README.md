@@ -75,7 +75,19 @@ configuration, peers and measurements. Open an image for the full view.
 
 [Browse the gallery](https://mattboxx.github.io/RecoveryGateway/screenshots/) for mobile, first boot, recovery, alerts, firewall and diagnostics.
 
-## What's new in Firmware 3.1.6
+## What's new in Firmware 3.1.7
+
+- **Crash reports you can actually use.** Crashes never left a core dump: it
+  did not fit in its partition, so nothing was saved. The last core dump is
+  now saved and kept until you erase it or the next crash replaces it.
+  Diagnostics → Log shows whether one is stored; an admin can download or
+  erase it. It is a copy of the device memory and can contain keys and
+  passwords, so the device never sends it anywhere. A crash is reported once,
+  and a crash without a saved dump says why.
+- **ESP-IDF 6.1.1.** Wi-Fi fixes (including one for transmit buffers running
+  out), Wi-Fi security fixes and Mbed TLS 4.1.1.
+
+### Also in 3.1.6
 
 - **Connections right after the update to post-quantum.** A Tailscale client
   that still saw the gateway's old capability could not connect until it

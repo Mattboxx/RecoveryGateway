@@ -2426,5 +2426,11 @@
  "Adds ML-KEM-768 to the WireGuard handshake with peers that support it (recent Tailscale clients). On by default; other peers keep the classic handshake. Each handshake takes a few milliseconds longer. When off, the board still answers peers that keep using it. Applies after a restart.": "Ergänzt den WireGuard-Handshake mit Peers, die es unterstützen (aktuelle Tailscale-Clients), um ML-KEM-768. Standardmäßig aktiv; andere Peers behalten den klassischen Handshake. Jeder Handshake dauert einige Millisekunden länger. Wenn deaktiviert, antwortet das Board weiterhin Peers, die ihn noch verwenden. Wird nach einem Neustart wirksam.",
  "Not included in this firmware image.": "In diesem Firmware-Image nicht enthalten.",
  "Session keys from a hybrid post-quantum handshake": "Sitzungsschlüssel aus einem hybriden Post-Quanten-Handshake",
- "Post-quantum handshake selected; no session from it yet": "Post-Quanten-Handshake ausgewählt; noch keine Sitzung daraus"
+ "Post-quantum handshake selected; no session from it yet": "Post-Quanten-Handshake ausgewählt; noch keine Sitzung daraus",
+ "Core dump:": "Core-Dump:",
+ "Download core dump": "Core-Dump herunterladen",
+ "Erase core dump": "Core-Dump löschen",
+ "Erase the stored core dump? It cannot be recovered.": "Gespeicherten Core-Dump löschen? Er kann nicht wiederhergestellt werden.",
+ "Kept until you erase it or the next crash replaces it.": "Bleibt erhalten, bis du ihn löschst oder der nächste Absturz ihn ersetzt.",
+ "The core dump is a copy of the device memory at the crash and can contain keys and passwords. Share it only with someone you trust. The device never sends it anywhere.": "Der Core-Dump ist eine Kopie des Gerätespeichers zum Zeitpunkt des Absturzes und kann Schlüssel und Passwörter enthalten. Teile ihn nur mit Personen, denen du vertraust. Das Gerät sendet ihn nie irgendwohin."
 }

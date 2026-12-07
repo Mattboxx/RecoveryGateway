@@ -3757,6 +3757,15 @@
             4 KB RTC slow-RAM ring. Backend captures the IDF panic dump (Backtrace + frames) on top of the regular ESP_LOG tail.
             Level legend: <span class="lvl-E">E</span> errors, <span class="lvl-W">W</span> warnings, <span class="lvl-I">I</span> info, <span class="lvl-D">D</span>/<span class="lvl-V">V</span> debug.
           </span>
+          <div style="margin-top:0.75rem; display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center;">
+            <span><strong>Core dump:</strong> <span id="coredump-status">—</span> <span id="coredump-size" data-no-i18n></span></span>
+            <a class="btn btn-secondary btn-sm" id="coredump-download" href="/api/diagnostics/coredump" download hidden>Download core dump</a>
+            <button class="btn btn-ghost btn-sm text-danger" id="coredump-erase" hidden>Erase core dump</button>
+          </div>
+          <p class="form-hint" id="coredump-keep" style="margin:0.4rem 0 0 0;" hidden>Kept until you erase it or the next crash replaces it.</p>
+          <p class="form-hint" id="coredump-warning" style="margin:0.4rem 0 0 0;" hidden>
+            The core dump is a copy of the device memory at the crash and can contain keys and passwords. Share it only with someone you trust. The device never sends it anywhere.
+          </p>
         </div>
         <div class="form-footer">
           <span class="form-footer-hint">Cleared on demand; the next crash will repopulate it.</span>
@@ -12764,6 +12773,20 @@
           + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds()) + ' (' + ms + ') ';
       });
     }
+    function renderCoredump(cd) {
+      var st = document.getElementById('coredump-status');
+      var sz = document.getElementById('coredump-size');
+      var on = !!cd.present;
+      /* Whole static words translate; the size or the ESP-IDF error code
+       * sits apart and stays as it is. */
+      st.textContent = on ? 'Stored' : 'None';
+      sz.textContent = on ? '(' + Math.max(1, Math.round((cd.size || 0) / 1024)) + ' KB)'
+                     : (cd.check && cd.check !== 'ESP_ERR_NOT_FOUND' ? '(' + cd.check + ')' : '');
+      document.getElementById('coredump-keep').hidden = !on;
+      document.getElementById('coredump-download').hidden = !on;
+      document.getElementById('coredump-erase').hidden = !on;
+      document.getElementById('coredump-warning').hidden = !on;
+    }
     function loadPrecrashLog() {
       var btn = document.getElementById('precrash-refresh');
       var pre = document.getElementById('precrash-body');
@@ -12775,6 +12798,7 @@
       ]).then(function (parts) {
           var d   = parts[0] || {};
           var sys = parts[1] || {};
+          renderCoredump(d.coredump || {});
           var last = (sys.reset_history || [])[0] || {};
           var hdr  = '';
           if (last.reason && (last.reason.indexOf('PANIC') >= 0 || last.reason.indexOf('WDT') >= 0)) {
@@ -12846,6 +12870,16 @@
     });
     document.getElementById('precrash-download').addEventListener('click', function () {
       downloadText(buildLogFilename('precrash'), document.getElementById('precrash-body').textContent);
+    });
+    document.getElementById('coredump-erase').addEventListener('click', function () {
+      if (!confirm('Erase the stored core dump? It cannot be recovered.')) return;
+      var btn = this;
+      btn.disabled = true;
+      apiFetch('/api/diagnostics/coredump/erase', { method: 'POST' })
+        .then(function (r) { if (!r.ok) throw 0; })
+        .then(loadPrecrashLog)
+        .catch(function () { showToast('error', 'Erase failed', '', 4000); })
+        .finally(function () { btn.disabled = false; });
     });
     document.getElementById('precrash-clear').addEventListener('click', function () {
       if (!confirm('Clear the pre-crash log buffer?')) return;

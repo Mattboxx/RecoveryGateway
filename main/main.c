@@ -58,7 +58,7 @@
 #include "remote_console.h"
 #include "nvs_params.h"
 #include "wifi_power_save.h"
-#include "esp_core_dump.h"
+#include "coredump_store.h"
 #include "nvs.h"
 #include "dns_relay.h"
 #include "snmp_agent.h"
@@ -1248,57 +1248,33 @@ void app_main(void)
     dns_relay_init();
     tailnet_names_init();   /* off by default: the relay is unchanged */
 
-    /* If a core dump was saved on the previous boot, extract a one-line
-     * summary (task name + PC + first backtrace frames) for the local
-     * Diagnostics page. Erase it after reading so the next panic gets a
-     * fresh slot — the partition only ever holds the latest dump. */
-    if (esp_core_dump_image_check() == ESP_OK) {
-        esp_core_dump_summary_t *sum = malloc(sizeof(*sum));
-        if (sum && esp_core_dump_get_summary(sum) == ESP_OK) {
-            /* Capture enough frames to see PAST the abort() machinery. An
-             * abort-based panic (assert, "task should not return", heap
-             * check) ALWAYS starts panic_abort -> esp_system_abort -> abort,
-             * so the first 3 frames are identical for every such crash — the
-             * real culprit is deeper. Record up to 10 frames in a loop so the
-             * signature is actually debuggable from local Diagnostics. */
-            char crash_info[256];
-            const uint32_t *bt = sum->exc_bt_info.bt;
-            int bt_n = sum->exc_bt_info.depth;
-            if (bt_n > 10) bt_n = 10;
-            int off = snprintf(crash_info, sizeof(crash_info),
-                               "task=%s pc=0x%08lx bt=",
-                               sum->exc_task, (unsigned long)sum->exc_pc);
-            for (int i = 0; i < bt_n && off > 0 && off < (int)sizeof(crash_info); i++) {
-                off += snprintf(crash_info + off, sizeof(crash_info) - off,
-                                "%s0x%08lx", i ? "," : "", (unsigned long)bt[i]);
-            }
+    /* Core dump: a dump not seen before gets a one-line summary (task + PC +
+     * frames) in Reset history; a panic reset without a valid dump records
+     * why it is missing. The dump itself stays in its partition, downloadable
+     * by the admin, until it is erased or the next panic overwrites it. */
+    {
+        esp_reset_reason_t rr = esp_reset_reason();
+        bool panic_reset = rr == ESP_RST_PANIC || rr == ESP_RST_INT_WDT || rr == ESP_RST_TASK_WDT;
+        char crash_info[256];
+        coredump_state_t cd = coredump_store_boot(panic_reset, crash_info, sizeof(crash_info));
+        nvs_handle_t ch;
+        if (cd == COREDUMP_NEW || cd == COREDUMP_MISSING) {
             ESP_LOGE("crashlog", "*** LAST PANIC: %s ***", crash_info);
-            nvs_handle_t ch;
             if (nvs_open(NVS_NAMESPACE, NVS_READWRITE, &ch) == ESP_OK) {
                 nvs_set_str(ch, "last_crash", crash_info);
                 /* Best-effort wallclock — SNTP usually hasn't synced this
                  * early in boot, store whatever we have (0 → "unknown"). */
                 time_t crash_t = 0;
                 time(&crash_t);
-                uint32_t crash_at = (crash_t > 1700000000)
-                                    ? (uint32_t)crash_t : 0;
-                nvs_set_u32(ch, "last_crash_at", crash_at);
+                nvs_set_u32(ch, "last_crash_at", (crash_t > 1700000000) ? (uint32_t)crash_t : 0);
                 nvs_commit(ch);
                 nvs_close(ch);
             }
-            /* Attach the one-liner to the matching reset_history row.
-             * hist[0] is the current (recovery) boot for the panic we
-             * just decoded — the core-dump partition only ever holds
-             * the latest panic, so this is exactly the right slot. */
+            /* hist[0] is this boot's row, recorded above. */
             reset_history_set_current_crash(crash_info);
-        }
-        free(sum);
-        esp_core_dump_image_erase();
-    } else {
-        /* A reset without a new dump must not display an older panic as new.
-         * Historical crashes remain in the local reset-history ring. */
-        nvs_handle_t ch;
-        if (nvs_open(NVS_NAMESPACE, NVS_READWRITE, &ch) == ESP_OK) {
+        } else if (nvs_open(NVS_NAMESPACE, NVS_READWRITE, &ch) == ESP_OK) {
+            /* A reset without a new dump must not display an older panic as
+             * new. Historical crashes remain in the reset-history ring. */
             nvs_erase_key(ch, "last_crash");
             nvs_erase_key(ch, "last_crash_at");
             nvs_commit(ch);

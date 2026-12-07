@@ -100,7 +100,7 @@ Inspect its HEAD, dirty files, configured sources and effective SDK flags.
 Dependency fixes need a reviewed nested commit and parent gitlink before a
 future release; a clean old submodule SHA does not include uncommitted fixes.
 
-Current supported build: ESP32-S3 N16R8, ESP-IDF 6.1.0, PlatformIO environment
+Current supported build: ESP32-S3 N16R8, ESP-IDF 6.1.1, PlatformIO environment
 `esp32-s3`. Build outside protected Documents when necessary, without changing
 host security settings:
 

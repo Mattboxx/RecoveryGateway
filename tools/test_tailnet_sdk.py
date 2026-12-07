@@ -1,6 +1,6 @@
 """Execute the real pinned lwIP input/NAPT/pbuf path with synthetic interfaces.
 
-LWIP_SOURCE points to the pinned ESP-IDF 6.1.0 lwIP tree.
+LWIP_SOURCE points to the pinned ESP-IDF 6.1.1 lwIP tree.
 Transport endpoints, route selection and clock are fixtures, not a real VPN.
 Packets reach the SDK's actual IPv4 input and receive-DNAT implementation.
 The large-UDP case validates both NAT directions and transport checksums;

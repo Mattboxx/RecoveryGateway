@@ -100,6 +100,8 @@ with tempfile.TemporaryDirectory(prefix='index-variants-') as d:
     # 2026-11-18, clarity before the budget); the 3584 KiB app slots keep more
     # than 1 MiB free.
     # Optional multicast configuration and status: about 2 KiB gzip.
-    assert page_gz < 186500, page_gz
+    # Kept core dump card (status, download, erase, privacy warning): about
+    # 0.2 KiB gzip (owner 2026-11-15: clarity before the page budget).
+    assert page_gz < 187000, page_gz
 print(f'PASS: actual page generator: page with {len(langs)} languages as separate scripts ({page_gz} gzip bytes), '
       f'English-only page without them and otherwise identical, C arrays decode to the page and scripts (host)')

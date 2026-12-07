@@ -79,7 +79,7 @@ implementation's license.
 ## ESP-IDF
 
 - **Repository:** https://github.com/espressif/esp-idf
-- **Pinned SDK:** ESP-IDF 6.1.0, selected by the PlatformIO environment.
+- **Pinned SDK:** ESP-IDF 6.1.1, selected by the PlatformIO environment.
 - **License:** Apache-2.0 for the SDK generally; bundled components and
   compiler runtime libraries carry their own notices and exceptions.
 - **Use:** Espressif's RTOS, WiFi/networking stack, and build system.

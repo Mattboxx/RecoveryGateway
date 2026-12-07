@@ -100,7 +100,7 @@
 #include "esp_ota_ops.h"
 #include "esp_mac.h"
 #include "esp_psram.h"
-#include "esp_core_dump.h"
+#include "coredump_store.h"
 #include "nvs.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -3299,6 +3299,16 @@ static esp_err_t log_precrash_handler(httpd_req_t *req)
     cJSON_AddBoolToObject  (root, "have", have);
     cJSON_AddNumberToObject(root, "size", (double)sz);
     cJSON_AddNumberToObject(root, "boot_ms", (double)log_capture_precrash_boot_ms());
+    {
+        coredump_info_t ci;
+        coredump_store_info(&ci);
+        cJSON *cd = cJSON_AddObjectToObject(root, "coredump");
+        if (cd) {
+            cJSON_AddBoolToObject(cd, "present", ci.present);
+            cJSON_AddNumberToObject(cd, "size", ci.size);
+            cJSON_AddStringToObject(cd, "check", esp_err_to_name(ci.check));
+        }
+    }
 
     if (have && sz > 0) {
         /* Cap to a reasonable web payload — same ceiling as the live
@@ -3335,6 +3345,63 @@ static esp_err_t log_precrash_clear_handler(httpd_req_t *req)
     httpd_resp_set_type(req, "application/json");
     return httpd_resp_sendstr(req, "{\"ok\":true}");
 }
+
+/* The stored core dump as the raw flash image (esp-coredump --core-format
+ * raw). A copy of device memory: admin only, never cached, never sent
+ * anywhere by the device. */
+static esp_err_t coredump_download_handler(httpd_req_t *req)
+{
+    if (require_auth(req) != ESP_OK) return ESP_FAIL;
+    coredump_info_t ci;
+    coredump_store_info(&ci);
+    if (!ci.present) {
+        httpd_resp_set_status(req, "404 Not Found");
+        httpd_resp_set_type(req, "application/json");
+        return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"no core dump stored\"}");
+    }
+    enum { CHUNK = 2048 };
+    uint8_t *buf = heap_caps_malloc(CHUNK, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!buf) buf = malloc(CHUNK);
+    if (!buf) { httpd_resp_send_500(req); return ESP_FAIL; }
+    const esp_app_desc_t *app = esp_app_get_description();
+    char disp[96];
+    snprintf(disp, sizeof(disp), "attachment; filename=\"coredump-%s.bin\"", app ? app->version : "unknown");
+    httpd_resp_set_type(req, "application/octet-stream");
+    httpd_resp_set_hdr(req, "Content-Disposition", disp);
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    esp_err_t err = ESP_OK;
+    for (uint32_t off = 0; off < ci.size && err == ESP_OK; off += CHUNK) {
+        size_t n = ci.size - off < CHUNK ? ci.size - off : CHUNK;
+        err = coredump_store_read(off, buf, n);
+        if (err == ESP_OK) err = httpd_resp_send_chunk(req, (const char *)buf, n);
+    }
+    free(buf);
+    if (err != ESP_OK) return ESP_FAIL;   /* the client sees a truncated download */
+    return httpd_resp_send_chunk(req, NULL, 0);
+}
+
+static esp_err_t coredump_erase_handler(httpd_req_t *req)
+{
+    if (require_auth(req) != ESP_OK) return ESP_FAIL;
+    esp_err_t e = coredump_store_erase();
+    httpd_resp_set_type(req, "application/json");
+    if (e == ESP_OK || e == ESP_ERR_NOT_FOUND) return httpd_resp_sendstr(req, "{\"ok\":true}");
+    httpd_resp_set_status(req, "500 Internal Server Error");
+    return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"erase failed\"}");
+}
+
+static const httpd_uri_t uri_coredump_download = {
+    .uri      = "/api/diagnostics/coredump",
+    .method   = HTTP_GET,
+    .handler  = coredump_download_handler,
+    .user_ctx = NULL,
+};
+static const httpd_uri_t uri_coredump_erase = {
+    .uri      = "/api/diagnostics/coredump/erase",
+    .method   = HTTP_POST,
+    .handler  = coredump_erase_handler,
+    .user_ctx = NULL,
+};
 
 static const httpd_uri_t uri_log_precrash = {
     .uri      = "/api/log/precrash",
@@ -5366,13 +5433,11 @@ static esp_err_t system_diag_handler(httpd_req_t *req)
     /* Coredump partition state. */
     {
         cJSON *cd = cJSON_CreateObject();
-        size_t cd_addr = 0, cd_size = 0;
-        esp_err_t cd_err = esp_core_dump_image_get(&cd_addr, &cd_size);
-        cJSON_AddBoolToObject  (cd, "present", cd_err == ESP_OK);
-        if (cd_err == ESP_OK) {
-            cJSON_AddNumberToObject(cd, "addr", cd_addr);
-            cJSON_AddNumberToObject(cd, "size", cd_size);
-        }
+        coredump_info_t ci;
+        coredump_store_info(&ci);
+        cJSON_AddBoolToObject  (cd, "present", ci.present);
+        cJSON_AddNumberToObject(cd, "size", ci.size);
+        cJSON_AddStringToObject(cd, "check", esp_err_to_name(ci.check));
         cJSON_AddItemToObject(root, "coredump", cd);
     }
 
@@ -6855,6 +6920,8 @@ esp_err_t web_ui_init(void)
     reg_uri(server, &uri_log_clear);
     reg_uri(server, &uri_log_precrash);
     reg_uri(server, &uri_log_precrash_clear);
+    reg_uri(server, &uri_coredump_download);
+    reg_uri(server, &uri_coredump_erase);
     reg_uri(server, &uri_tailscale);
     reg_uri(server, &uri_tailscale_save);
     reg_uri(server, &uri_tailscale_reset_identity);

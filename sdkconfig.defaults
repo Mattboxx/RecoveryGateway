@@ -306,6 +306,9 @@ CONFIG_LWIP_NUM_NETIF_CLIENT_DATA=1
 CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
 CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF=y
 CONFIG_ESP_COREDUMP_CHECKSUM_CRC32=y
+# 64 KB partition: the crashed task plus the 15 highest-priority tasks fit;
+# all ~32 tasks do not, and ESP-IDF then saves no dump at all.
+CONFIG_ESP_COREDUMP_MAX_TASKS_NUM=16
 # Keep the SDK's standard panic handler: full IRAM reporting consumes scarce
 # internal memory needed by VPN tasks. IDF retains an IRAM entry/cache-recovery
 # trampoline. RTC reset history and pre-crash capture remain; reporting after

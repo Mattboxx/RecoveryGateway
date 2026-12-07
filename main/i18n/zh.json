@@ -2473,5 +2473,11 @@
  "Adds ML-KEM-768 to the WireGuard handshake with peers that support it (recent Tailscale clients). On by default; other peers keep the classic handshake. Each handshake takes a few milliseconds longer. When off, the board still answers peers that keep using it. Applies after a restart.": "在与支持它的对等节点（较新的 Tailscale 客户端）进行 WireGuard 握手时加入 ML-KEM-768。默认开启；其他对等节点继续使用经典握手。每次握手会多花几毫秒。关闭后，开发板仍会响应继续使用它的对等节点。重启后生效。",
  "Not included in this firmware image.": "此固件镜像未包含该功能。",
  "Session keys from a hybrid post-quantum handshake": "会话密钥来自混合后量子握手",
- "Post-quantum handshake selected; no session from it yet": "已选择后量子握手；尚无由其建立的会话"
+ "Post-quantum handshake selected; no session from it yet": "已选择后量子握手；尚无由其建立的会话",
+ "Core dump:": "核心转储：",
+ "Download core dump": "下载核心转储",
+ "Erase core dump": "删除核心转储",
+ "Erase the stored core dump? It cannot be recovered.": "删除已保存的核心转储？删除后无法恢复。",
+ "Kept until you erase it or the next crash replaces it.": "保留至你删除它，或被下一次崩溃覆盖。",
+ "The core dump is a copy of the device memory at the crash and can contain keys and passwords. Share it only with someone you trust. The device never sends it anywhere.": "核心转储是设备崩溃时内存的副本，可能包含密钥和密码。只与你信任的人分享。设备不会将其发送到任何地方。"
 }

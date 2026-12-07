@@ -63,7 +63,7 @@ dependencies:
   idf:
     source:
       type: idf
-    version: 6.1.0
+    version: 6.1.1
 direct_dependencies:
 - espressif/cjson
 - espressif/mqtt
@@ -71,6 +71,6 @@ direct_dependencies:
 - espressif/w5500
 - espressif/wiznet_common
 - idf
-manifest_hash: dcdb240f3125564dee64e853c612c30385b5f29ca8c25d517bcaaccf20b1c588
+manifest_hash: 0ac88388f5658d84eb86e737e00da91ae53f68ba12cc437b355ebac613e27bf1
 target: esp32s3
 version: 3.0.0
