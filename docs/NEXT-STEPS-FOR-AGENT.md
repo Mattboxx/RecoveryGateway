@@ -6,7 +6,7 @@ Worktree `recoverygateway-derp-pq`, branch `feat/coredump-download-317` from
 Main `96bf448`: `main/coredump_store.c` keeps the dump (fingerprint `cd_fp` in
 NVS), admin-only GET `/api/diagnostics/coredump` and POST
 `/api/diagnostics/coredump/erase`, Diagnostics → Log UI, 16-task dump size.
-Board A results are in VALIDATION-STATUS. Next: erase check on board A,
+Board A results (including erase) are in VALIDATION-STATUS. Next:
 consolidated validation, then 3.1.7 via the stable flow when the owner
 decides. Afterwards, ask for the dump of the remote board that crashed in
 the Wi-Fi driver (`esf_buf_alloc: invalid type`) on its next crash and decode

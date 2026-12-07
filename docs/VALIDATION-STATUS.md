@@ -22,7 +22,9 @@ the coredump stack still holding margin (436 B free of 1792 at 16 tasks).
   saved and checksum OK, summary in reset history, kept across a power-on
   reboot without being reported again; authenticated download byte-identical
   to an esptool read of the partition; unauthenticated download 401; UI shows
-  "Stored (44 KB)". Erase on hardware: pending at this record.
+  "Stored (44 KB)". Owner erase from the UI: precrash JSON then reports
+  `present:false`, download 404, and the refreshed card shows none with the
+  download/erase/warning hidden.
 - Not run: consolidated validation, browser suite, CI.
 
 ## DERP region routing and optional PQ handshake (2026-12-05, not published)
