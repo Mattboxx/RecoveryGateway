@@ -56,7 +56,7 @@ class UpstreamIntegrationTests(unittest.TestCase):
     def test_network_limits_and_ui(self):
         defaults = self.text("sdkconfig.defaults")
         self.assertIn("CONFIG_LWIP_MAX_SOCKETS=31", defaults)
-        self.assertIn("platformio/framework-espidf @ 4.60100.0",
+        self.assertIn("platformio/framework-espidf @ 4.60101.0",
                       self.text("platformio.ini"))
         self.assertIn("CONFIG_LWIP_MAX_ACTIVE_TCP=24", defaults)
         self.assertIn("CONFIG_LWIP_TCP_OOSEQ_MAX_PBUFS=4", defaults)

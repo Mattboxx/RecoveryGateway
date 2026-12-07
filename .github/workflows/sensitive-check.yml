@@ -20,7 +20,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           submodules: recursive
-      - name: Pinned ESP-IDF 6.1 lwIP for real packet-path regressions
+      - name: Pinned ESP-IDF 6.1.1 lwIP for real packet-path regressions
         uses: actions/checkout@v7
         with:
           repository: espressif/esp-lwip
@@ -46,21 +46,21 @@ jobs:
           ref: 2b96dd8eebe880f304c69976b3c2fa0c5100cbb6
           path: .test-deps/mbedtls
           persist-credentials: false
-      - name: Pinned ESP-IDF 6.1 Mbed TLS for first-boot crypto
+      - name: Pinned ESP-IDF 6.1.1 Mbed TLS for first-boot crypto
         uses: actions/checkout@v7
         with:
           repository: espressif/mbedtls
-          ref: a2b32072ea898afc1ed5b6caf6931e36028c91d6
+          ref: ce3f3485a121c100f58f36d700cb35b060f6e866
           path: .test-deps/mbedtls6
           submodules: recursive
           persist-credentials: false
       - name: Independent client crypto (first-boot setup, ML-KEM-768 hybrid handshake)
         run: python3 -m pip install cryptography==50.0.0
-      - name: Pinned ESP-IDF 6.1 partition generator for migration regressions
+      - name: Pinned ESP-IDF 6.1.1 partition generator for migration regressions
         uses: actions/checkout@v7
         with:
           repository: espressif/esp-idf
-          ref: fff9895c82d744c7237be8847347bdd1b07c6643
+          ref: 051e4c4eb20346e043cdd47bc388fde75ff8af63
           sparse-checkout: |
             components/partition_table
             components/mbedtls/esp_crt_bundle
