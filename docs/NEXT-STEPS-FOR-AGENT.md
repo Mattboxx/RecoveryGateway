@@ -1,5 +1,12 @@
 # Maintainer continuation
 
+## Current development: 3.1.8 (issue 64, 2026-12-07)
+
+4via6 packets for LAN hosts other than the gateway are forwarded again
+(`PBUF_LINK`, regression `test_fourvia6_forward`). Records in
+VALIDATION-STATUS. Follow-up suggested in the issue: count link-layer drops on
+the forwarding path (lwIP `LINK_STATS` lenerr) in Diagnostics.
+
 ## Current development: 3.1.7 (kept core dump, ESP-IDF 6.1.1, 2026-12-07)
 
 Worktree `recoverygateway-derp-pq`, branch `feat/coredump-download-317` from

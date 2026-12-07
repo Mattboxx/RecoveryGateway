@@ -7,6 +7,33 @@ Log JSON uses strict UTF-8 handling without resizing the capture buffers.
 Exact continuation and measured validation are in ignored
 `build/nat-multicast/CURRENT.md` and `RESUME.md`.
 
+## 3.1.8: 4via6 forwarding to LAN hosts (issue 64, 2026-12-07)
+
+Source `e6152b8` (ESP-IDF 6.1.1, MicroLink `72587b4`). BIN
+842aa22b48f8dc20fee04978f53e4c448f96bc013761c645e832ea24d2e461f1, ELF
+391fe423cc567d1e3139076c372f4fded5e51a4225a63732e41903c885713beb; hashes in
+ignored `build/development-3.1.8/e6152b8/`; provenance PASS.
+
+- Cause: `fourvia6_translate_wg_input()` allocated the translated IPv4 packet
+  with `PBUF_RAW`; `ethernet_output()` on the STA/Ethernet netif could not
+  prepend the link header and lwIP dropped every forwarded packet silently.
+  Fix `PBUF_LINK` (the reporter's patch, hardware-verified by them).
+- New `tools/test_fourvia6_forward.py`: real `fourvia6.c` through the pinned
+  lwIP `ip4_input`/`ip4_forward`/`ethernet_output`; ICMP, TCP and UDP (up to
+  1200 B) to LAN hosts other than the gateway forwarded with link headroom,
+  IPv4 checksum checked by lwIP, TTL and transport checksums; PBUF_RAW build
+  forwards nothing (negative control); outside-LAN, hop limit 1, OOM, other
+  site and disabled never forward. The older SDK harness stubbed
+  `ethernet_output` without a header, which is why it was missed.
+- `validate_all.py --build --browser`: 190/190 PASS (now also runs
+  `coredump_store`, which 3.1.7 had only run directly, and detects 6.1.1).
+- Board A (ota_0 over UART, same otadata entry rewritten as new, 3.1.6 kept in
+  ota_1): boot to state 02, Tailnet connected (registration ok, authority
+  ready), internal RAM 44835 B free, 39828 B lowest since boot. 4via6 itself
+  is not enabled on board A (it needs an approved route in the Tailnet admin
+  console); the forwarding fix is covered by the host test and the reporter's
+  hardware test.
+
 ## 3.1.7 on ESP-IDF 6.1.1 (2026-12-07, released as Latest: PR 65, merge a7d6cef)
 
 Source `aacf799` (3.1.7, framework-espidf 4.60101.0 = ESP-IDF 6.1.1, archive
