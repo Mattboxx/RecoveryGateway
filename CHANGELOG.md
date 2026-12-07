@@ -6,6 +6,8 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [3.1.7] - 2026-12-07
+
 ### Added
 
 - The last core dump is kept on the device until you erase it or the next
