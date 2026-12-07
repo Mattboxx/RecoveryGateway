@@ -6,6 +6,15 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [3.1.8] - 2026-12-07
+
+### Fixed
+
+- 4via6 reached only the gateway itself: packets for any other host on the
+  LAN were translated and then dropped silently, because the translated
+  IPv4 packet had no room for the Ethernet header (reported in issue 64).
+  They are now forwarded to the LAN.
+
 ## [3.1.7] - 2026-12-07
 
 ### Added

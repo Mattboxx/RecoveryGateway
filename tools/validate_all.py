@@ -18,7 +18,7 @@ DRIVERS+=['json_guard','service_transfer','service_retry','capabilities','mqtt_d
 DRIVERS+=['soak_serial']
 DRIVERS+=['lab_echo']
 DRIVERS+=['gateway_benchmark']
-DRIVERS+=['dhcps_dns','fourvia6_flows']
+DRIVERS+=['dhcps_dns','fourvia6_flows','fourvia6_forward','coredump_store']
 # wg_rx_owned / wg_rx_sdk test the RX-ownership experiment (MicroLink branch
 # perf/owned-rx-pbuf-20261029); dev.3 leaves that change out (no measured gain).
 DRIVERS+=['wg_crypto_hotloop','ml_perf','wg_crypto_diff','wg_mgr_wake','poly1305_xtensa','chacha20_xtensa','forward_drop_counters','web_idle','build_identity','web_transfer','sdlog_memory_sink','sdlog_probe','derp_selection','tailnet_tcp','mesh_relay','mesh_relay_lifecycle','mesh_relay_runtime','mesh_relay_sdk','tailnet_event_text','control_loss_setting','tls_distrust','wg_rx_path','coord_session_end','derp_frame_read','stun_parse','dns_relay_upstream','wg_log_rate','fast_chksum','x25519','derp_rx_wait','wg_handshake','x25519_xtensa','x25519_pie','x25519_control','boot_timeline','netcheck_budget','notify_text','telegram_commands','tailnet_dns','keccak_xtensa']
@@ -82,7 +82,7 @@ def main():
             continue
         version=version_file.read_text(encoding='utf-8')
         if all(f'set(IDF_VERSION_{key} {value})' in version
-               for key,value in (('MAJOR',6),('MINOR',1),('PATCH',0))):
+               for key,value in (('MAJOR',6),('MINOR',1),('PATCH',1))):
             sdk=package/'components'
             env.setdefault('LWIP_SOURCE',str(sdk/'lwip/lwip'))
             env.setdefault('MBEDTLS_DIR',str(sdk/'mbedtls/mbedtls'))

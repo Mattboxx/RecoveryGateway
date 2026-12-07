@@ -325,7 +325,11 @@ bool fourvia6_translate_wg_input(struct pbuf *packet, struct netif *wg_netif,
     }
 
     size_t v4_payload_len = payload_len;
-    struct pbuf *out = pbuf_alloc(PBUF_RAW, 20 + v4_payload_len, PBUF_RAM);
+    /* PBUF_LINK, not PBUF_RAW: a packet for another LAN host is forwarded
+     * out of the STA or Ethernet netif, whose ethernet_output() prepends the
+     * link header in place. Without that headroom lwIP drops the frame
+     * silently; only packets for the gateway's own address got through. */
+    struct pbuf *out = pbuf_alloc(PBUF_LINK, 20 + v4_payload_len, PBUF_RAM);
     if (!out) { pbuf_free(packet); return true; }
     uint8_t *bytes = out->payload;
     memset(bytes, 0, 20);
