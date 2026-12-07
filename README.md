@@ -75,7 +75,13 @@ configuration, peers and measurements. Open an image for the full view.
 
 [Browse the gallery](https://mattboxx.github.io/RecoveryGateway/screenshots/) for mobile, first boot, recovery, alerts, firewall and diagnostics.
 
-## What's new in Firmware 3.1.7
+## What's new in Firmware 3.1.8
+
+- **4via6 reaches the whole LAN.** A Tailnet client could reach only the
+  gateway's own address through 4via6; packets for other LAN hosts were
+  dropped silently. They are now forwarded.
+
+### Also in 3.1.7
 
 - **Crash reports you can actually use.** Crashes never left a core dump: it
   did not fit in its partition, so nothing was saved. The last core dump is

@@ -1,5 +1,12 @@
 # Maintainer continuation
 
+## Current development: 3.1.8 (issue 64, 2026-12-07)
+
+4via6 packets for LAN hosts other than the gateway are forwarded again
+(`PBUF_LINK`, regression `test_fourvia6_forward`). Records in
+VALIDATION-STATUS. Follow-up suggested in the issue: count link-layer drops on
+the forwarding path (lwIP `LINK_STATS` lenerr) in Diagnostics.
+
 ## Current development: 3.1.7 (kept core dump, ESP-IDF 6.1.1, 2026-12-07)
 
 Worktree `recoverygateway-derp-pq`, branch `feat/coredump-download-317` from
@@ -7,8 +14,10 @@ Main `96bf448`: `main/coredump_store.c` keeps the dump (fingerprint `cd_fp` in
 NVS), admin-only GET `/api/diagnostics/coredump` and POST
 `/api/diagnostics/coredump/erase`, Diagnostics → Log UI, 16-task dump size.
 Built on ESP-IDF 6.1.1 (`aacf799`); board A and consolidated validation
-results are in VALIDATION-STATUS. Next: 3.1.7 via the stable flow (owner
-asked to publish on 2026-12-07). Afterwards, ask for the dump of the remote board that crashed in
+results are in VALIDATION-STATUS. Done 2026-12-07: PR 65 merged
+(a7d6cef), v3.1.7 released as Latest (9 assets, digests match), Pages
+deployed with the 3.1.7 installer. Next: a core dump from the remote board
+once it runs 3.1.7 and crashes again. Afterwards, ask for the dump of the remote board that crashed in
 the Wi-Fi driver (`esf_buf_alloc: invalid type`) on its next crash and decode
 it with `esp_coredump info_corefile --core-format raw` against the release ELF.
 
