@@ -3758,10 +3758,11 @@
             Level legend: <span class="lvl-E">E</span> errors, <span class="lvl-W">W</span> warnings, <span class="lvl-I">I</span> info, <span class="lvl-D">D</span>/<span class="lvl-V">V</span> debug.
           </span>
           <div style="margin-top:0.75rem; display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center;">
-            <span><strong>Core dump:</strong> <span id="coredump-status">—</span></span>
+            <span><strong>Core dump:</strong> <span id="coredump-status">—</span> <span id="coredump-size" data-no-i18n></span></span>
             <a class="btn btn-secondary btn-sm" id="coredump-download" href="/api/diagnostics/coredump" download hidden>Download core dump</a>
             <button class="btn btn-ghost btn-sm text-danger" id="coredump-erase" hidden>Erase core dump</button>
           </div>
+          <p class="form-hint" id="coredump-keep" style="margin:0.4rem 0 0 0;" hidden>Kept until you erase it or the next crash replaces it.</p>
           <p class="form-hint" id="coredump-warning" style="margin:0.4rem 0 0 0;" hidden>
             The core dump is a copy of the device memory at the crash and can contain keys and passwords. Share it only with someone you trust. The device never sends it anywhere.
           </p>
@@ -12774,14 +12775,14 @@
     }
     function renderCoredump(cd) {
       var st = document.getElementById('coredump-status');
+      var sz = document.getElementById('coredump-size');
       var on = !!cd.present;
-      if (on) {
-        st.textContent = 'stored, ' + Math.max(1, Math.round((cd.size || 0) / 1024)) + ' KB. Kept until you erase it or the next crash replaces it.';
-      } else if (cd.check && cd.check !== 'ESP_ERR_NOT_FOUND') {
-        st.textContent = 'none (last check: ' + cd.check + ').';
-      } else {
-        st.textContent = 'none.';
-      }
+      /* Whole static words translate; the size or the ESP-IDF error code
+       * sits apart and stays as it is. */
+      st.textContent = on ? 'Stored' : 'None';
+      sz.textContent = on ? '(' + Math.max(1, Math.round((cd.size || 0) / 1024)) + ' KB)'
+                     : (cd.check && cd.check !== 'ESP_ERR_NOT_FOUND' ? '(' + cd.check + ')' : '');
+      document.getElementById('coredump-keep').hidden = !on;
       document.getElementById('coredump-download').hidden = !on;
       document.getElementById('coredump-erase').hidden = !on;
       document.getElementById('coredump-warning').hidden = !on;

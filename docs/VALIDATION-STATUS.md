@@ -7,6 +7,24 @@ Log JSON uses strict UTF-8 handling without resizing the capture buffers.
 Exact continuation and measured validation are in ignored
 `build/nat-multicast/CURRENT.md` and `RESUME.md`.
 
+## Kept core dump, download and erase (3.1.7-dev.1, 2026-12-07, not published)
+
+Branch `feat/coredump-download-317` from Main `96bf448`. Cause of the missing
+dumps: `CONFIG_ESP_COREDUMP_MAX_TASKS_NUM=64` exceeded the 64 KB partition
+("Not enough space to save core dump"); 16 tasks give a 44,672 B dump with
+the coredump stack still holding margin (436 B free of 1792 at 16 tasks).
+
+- Host: `tools/test_coredump_store.py` PASS (module compiled against a fake
+  port: none/missing/new/kept/rewrite, summary and tail failures, bounded
+  reads, erase failure/success/idempotent, tiny/NULL buffers; wiring asserts).
+- `i18n_extract.py --check 90` PASS (new strings in all six dictionaries).
+- Board A (OTA slot 0, 3.1.6 kept in slot 1), CLI `crash --confirm`: dump
+  saved and checksum OK, summary in reset history, kept across a power-on
+  reboot without being reported again; authenticated download byte-identical
+  to an esptool read of the partition; unauthenticated download 401; UI shows
+  "Stored (44 KB)". Erase on hardware: pending at this record.
+- Not run: consolidated validation, browser suite, CI.
+
 ## DERP region routing and optional PQ handshake (2026-12-05, not published)
 
 Source `2960271` (MicroLink `0a5c4aa`), ESP-IDF 5.5.3, `esp32-s3`; image

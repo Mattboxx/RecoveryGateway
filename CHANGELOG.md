@@ -6,6 +6,22 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- The last core dump is kept on the device until you erase it or the next
+  crash replaces it. Diagnostics → Log shows whether one is stored; an admin
+  can download it or erase it. It is a copy of the device memory and can
+  contain keys and passwords, so it is never sent anywhere. A crash is
+  reported once: later reboots no longer show an old dump as a new crash.
+
+### Fixed
+
+- Crashes never left a core dump: the dump was sized for 64 tasks and did
+  not fit in its 64 KB partition, so nothing was saved. It now holds 16
+  tasks (about 44 KB). A crash without a saved dump now says why in the
+  reset history.
+
+
 ## [3.1.6] - 2026-12-06
 
 ### Fixed

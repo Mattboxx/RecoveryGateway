@@ -2473,5 +2473,11 @@
  "Adds ML-KEM-768 to the WireGuard handshake with peers that support it (recent Tailscale clients). On by default; other peers keep the classic handshake. Each handshake takes a few milliseconds longer. When off, the board still answers peers that keep using it. Applies after a restart.": "Añade ML-KEM-768 al handshake de WireGuard con los peers que lo admiten (clientes recientes de Tailscale). Activado de forma predeterminada; los demás peers mantienen el handshake clásico. Cada handshake tarda unos milisegundos más. Desactivado, la placa sigue respondiendo a los peers que aún lo usan. Se aplica tras reiniciar.",
  "Not included in this firmware image.": "No incluido en esta imagen de firmware.",
  "Session keys from a hybrid post-quantum handshake": "Claves de sesión de un handshake híbrido poscuántico",
- "Post-quantum handshake selected; no session from it yet": "Handshake poscuántico seleccionado; aún sin sesión"
+ "Post-quantum handshake selected; no session from it yet": "Handshake poscuántico seleccionado; aún sin sesión",
+ "Core dump:": "Volcado de memoria:",
+ "Download core dump": "Descargar volcado",
+ "Erase core dump": "Borrar volcado",
+ "Erase the stored core dump? It cannot be recovered.": "¿Borrar el volcado guardado? No se podrá recuperar.",
+ "Kept until you erase it or the next crash replaces it.": "Se conserva hasta que lo borres o el próximo fallo lo sustituya.",
+ "The core dump is a copy of the device memory at the crash and can contain keys and passwords. Share it only with someone you trust. The device never sends it anywhere.": "El volcado es una copia de la memoria del dispositivo en el momento del fallo y puede contener claves y contraseñas. Compártelo solo con alguien de confianza. El dispositivo nunca lo envía a ningún sitio."
 }
