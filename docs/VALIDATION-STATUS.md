@@ -7,7 +7,7 @@ Log JSON uses strict UTF-8 handling without resizing the capture buffers.
 Exact continuation and measured validation are in ignored
 `build/nat-multicast/CURRENT.md` and `RESUME.md`.
 
-## 3.1.7 on ESP-IDF 6.1.1 (2026-12-07, not published at this record)
+## 3.1.7 on ESP-IDF 6.1.1 (2026-12-07, released as Latest: PR 65, merge a7d6cef)
 
 Source `aacf799` (3.1.7, framework-espidf 4.60101.0 = ESP-IDF 6.1.1, archive
 SHA-256 6ed6ff67acfbef919ce8a5e6a77ad74a91484ce137851e8fc93e5a63941a1305,
