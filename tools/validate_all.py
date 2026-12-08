@@ -164,6 +164,7 @@ def main():
         run('sensitive-history',[sys.executable,'tools/check_sensitive_data.py','--history'])
         run('sensitive-dependency',[sys.executable,'tools/check_sensitive_data.py','--repository','external/microlink'])
     if args.browser:
+        run('secure-wake-browser',[sys.executable,'-m','unittest','discover','-s','tests/secure_wake','-p','test_admin_page.py'])
         runtime=Path.home()/'.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules'
         if runtime.is_dir():env.setdefault('NODE_PATH',str(runtime))
         run('browser',['node','tools/test_automation_ui.cjs'])

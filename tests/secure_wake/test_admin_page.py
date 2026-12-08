@@ -57,7 +57,7 @@ class DashboardPageTests(unittest.TestCase):
             route.fulfill(status=200, content_type='application/json', body=json.dumps(data))
 
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(channel='msedge', headless=True)
+            browser = playwright.chromium.launch(channel='msedge' if sys.platform == 'win32' else None, headless=True)
             try:
                 page = browser.new_page(viewport={'width': 1000, 'height': 850})
                 page.on('pageerror', lambda error: errors.append(str(error)))
@@ -175,7 +175,7 @@ class DashboardPageTests(unittest.TestCase):
                     code, data = 202, {'ok': True, 'scheduled': True}
             route.fulfill(status=code, content_type='application/json', body=json.dumps(data))
         with sync_playwright() as p:
-            browser = p.chromium.launch(channel='msedge', headless=True)
+            browser = p.chromium.launch(channel='msedge' if sys.platform == 'win32' else None, headless=True)
             try:
                 page = browser.new_page(viewport={'width': 1000, 'height': 850})
                 page.on('pageerror', lambda e: errors.append(str(e)))
