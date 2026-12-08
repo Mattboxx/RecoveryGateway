@@ -6,6 +6,11 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- Optional HTTPS wake-only credentials with per-PC permissions, physical approval
+  for new access, revocation, QR/file enrollment and same-key certificate renewal.
+
 ## [3.1.8] - 2026-12-07
 
 ### Fixed

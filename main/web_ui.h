@@ -18,6 +18,9 @@ struct httpd_req;
 extern "C" {
 #endif
 
+/* Enforce the same configured admin network scope on HTTPS management. */
+bool web_ui_management_scope_allowed(struct httpd_req *req);
+
 /* Start the HTTP server and register the essential admin handlers. */
 esp_err_t web_ui_init(void);
 /* Shared session + browser write-origin gate for extension API handlers. */

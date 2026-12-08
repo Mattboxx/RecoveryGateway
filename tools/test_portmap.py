@@ -21,6 +21,9 @@ fixture = r'''
 #include <stdio.h>
 #include <string.h>
 typedef int esp_err_t;
+#include "sw_service.h"
+static bool secure_service_running = true;
+bool sw_port_active(uint8_t proto, uint16_t port) { return secure_service_running && sw_port_reserved(proto, port); }
 #define ESP_OK 0
 #define ESP_FAIL -1
 #define ESP_ERR_INVALID_ARG -2
@@ -147,6 +150,12 @@ int main(void) {
     assert(portmap_set_all(&old,1)==ESP_OK); drain();
     assert(binding_count==1 && bindings[0].port==2222 && portmap_count()==1);
     expected_visible=2222;
+    unsigned reserved_writes=writes;
+    portmap_entry_t reserved=old; reserved.ext_port=SW_HTTPS_PORT;
+    assert(portmap_set_all(&reserved,1)==ESP_ERR_INVALID_STATE);
+    reserved.proto=17; reserved.ext_port=SW_CONTROL_PORT;
+    assert(portmap_set_all(&reserved,1)==ESP_ERR_INVALID_STATE);
+    assert(writes==reserved_writes); assert_visible();
     portmap_entry_t changed=old; changed.ext_port=3333; changed.int_ip=0xc0000203;
     for(fail_phase=1;fail_phase<=3;fail_phase++) {
         unsigned before_writes=writes, before_commits=commits;

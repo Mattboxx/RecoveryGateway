@@ -4559,6 +4559,14 @@ static uint32_t web_admin_ap_ip(void)
 /* New connection: with administration limited to the tailnet and the AP, a
  * connection to another gateway address (the LAN one) is closed at once,
  * silently and without reading a request (web_idle_refuse). */
+bool web_ui_management_scope_allowed(httpd_req_t *req)
+{
+    if (s_web_scope != WEB_ADMIN_TAILNET_AP) return true;
+    web_addr_t local;
+    return socket_addr(httpd_req_to_sockfd(req), false, &local) &&
+        web_admin_allowed(s_web_scope, &local, web_admin_ap_ip(), tailscale_tunnel_ip, tailscale_is_connected());
+}
+
 static esp_err_t web_open(httpd_handle_t hd, int fd)
 {
     if (s_web_scope == WEB_ADMIN_TAILNET_AP) {
@@ -4635,6 +4643,12 @@ static esp_err_t system_save_handler(httpd_req_t *req)
     if (traffic_j) nvs_save_u8("ap_traffic", cJSON_IsTrue(traffic_j) ? 1 : 0);
     if (wp) {
         esp_err_t port_err = web_ui_save_port((uint16_t)wp->valuedouble, &web_port_changed);
+        if (port_err == ESP_ERR_INVALID_ARG) {
+            (void)nvs_param_txn_end(false);
+            cJSON_Delete(root);
+            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Web UI port is reserved for secure wake management");
+            return ESP_FAIL;
+        }
         if (port_err == ESP_ERR_INVALID_STATE) {
             (void)nvs_param_txn_end(false);     /* nothing written yet */
             cJSON_Delete(root);

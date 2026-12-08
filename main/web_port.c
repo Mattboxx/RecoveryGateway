@@ -1,6 +1,7 @@
 /* Keep live and next-boot admin listeners separate from forwarding.
  * SPDX-License-Identifier: GPL-3.0-only */
 #include "web_ui.h"
+#include "sw_service.h"
 #include "nvs_params.h"
 #include "forwarding_config.h"
 #include "portmap.h"
@@ -44,7 +45,7 @@ void web_ui_set_active_port(uint16_t port)
 esp_err_t web_ui_save_port(uint16_t port, bool *changed)
 {
     if (changed) *changed = false;
-    if (!port) return ESP_ERR_INVALID_ARG;
+    if (!port || port == SW_HTTPS_PORT) return ESP_ERR_INVALID_ARG;
     forwarding_config_lock();
     esp_err_t err = ESP_OK;
     if (portmap_listen_conflicts(PORTMAP_PROTO_TCP, port) ||

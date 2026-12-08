@@ -3931,6 +3931,20 @@
             Save computers and appliances that support Wake-on-LAN, then send a magic packet from this ESP32.
             Leave broadcast empty to derive it from the current uplink (for example <code class="mono">192.168.1.255</code>).
           </p>
+          <section class="ops-recovery-links mb-4" id="wol-manage-actions" aria-labelledby="wol-access-title" style="display:flex;align-items:center;gap:var(--sp-4);flex-wrap:wrap">
+            <div id="wol-access-copy" style="flex:1 1 28rem;min-width:0">
+              <h3 class="form-label" id="wol-access-title" style="display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap">Secure wake access for apps <span class="badge badge-neutral">Optional</span></h3>
+              <p class="form-hint" id="wol-access-description">Wake PCs directly from a compatible app without sharing your ESP32 administrator password.</p>
+              <ul class="form-hint" style="padding-left:1.1rem;margin:var(--sp-2) 0">
+                <li><strong class="text-secondary">QR setup:</strong> Add this relay and a private wake-only credential to your app.</li>
+                <li><strong class="text-secondary">PC permissions:</strong> Choose which PCs each app may wake. Change or revoke access anytime.</li>
+                <li><strong class="text-secondary">Verified HTTPS:</strong> Encrypt requests and verify the relay&rsquo;s identity.</li>
+              </ul>
+              <p class="form-hint">The dashboard&rsquo;s normal Wake buttons work without this setup.</p>
+              <p class="form-hint" id="wol-access-approval" role="note" style="margin-top:var(--sp-3);padding-left:var(--sp-3);border-left:2px solid var(--border)"><strong class="text-secondary">Note: Setup needs physical access.</strong><br>Hold <strong class="text-secondary">BOOT</strong> to create app access or allow more PCs. Set this up before installing the ESP32 out of reach.<br>Normal wake and removing access don&rsquo;t need BOOT. Administrator sign-in is required to manage access.</p>
+            </div>
+            <a class="btn btn-secondary btn-md" id="secure-wake-manage" style="flex:0 0 auto" aria-describedby="wol-access-description wol-access-approval" rel="noopener noreferrer" target="_blank">Manage app access</a>
+          </section>
           <div id="wol-list"></div>
           <div style="margin-top:0.75rem;">
             <button class="btn btn-secondary btn-md" id="wol-add-btn" type="button">+ Add device</button>
@@ -14052,5 +14066,6 @@
   })();
   </script>
 
+<script>document.getElementById("secure-wake-manage").href="https://"+location.hostname+":9443/manage";</script>
 </body>
 </html>

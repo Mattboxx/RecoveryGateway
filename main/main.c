@@ -16,6 +16,8 @@
 */
 #include <string.h>
 #include "runtime_metrics.h"
+#include "sw_vault.h"
+#include "sw_service.h"
 #include "homelab_ops.h"
 #include "microlink.h"
 #include "ap_policy.h"
@@ -1551,6 +1553,10 @@ void app_main(void)
     /* HTTP server with the embedded SPA at / + the JSON API endpoints. */
     esp_err_t admin_start = web_ui_init();
     if (admin_start == ESP_OK) boot_timeline_mark(BOOT_TL_WEB);
+    sw_result vault = sw_vault_init();
+    esp_err_t secure = sw_service_start();
+    esp_err_t usb = sw_usb_start();
+    ESP_LOGI("secure_wake", "Wake access: vault=%d HTTPS=%d USB=%d", (int)vault, (int)secure, (int)usb);
 
     /* Serial REPL on UART0 (115200 8N1). Starts last so every other
      * subsystem the commands can poke is ready by the time the prompt

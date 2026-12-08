@@ -31,6 +31,9 @@ fixture = r'''
 #include <ctype.h>
 #include <pthread.h>
 typedef int esp_err_t;
+#include "sw_service.h"
+static bool secure_service_running=true;
+bool sw_port_active(uint8_t proto,uint16_t port) {return secure_service_running && sw_port_reserved(proto,port);}
 #define ESP_OK 0
 #define ESP_FAIL -1
 #define ESP_ERR_INVALID_ARG -2

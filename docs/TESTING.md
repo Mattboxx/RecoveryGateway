@@ -408,3 +408,15 @@ new stale-action and health scenarios are not qualification until actually run.
    render a uniform pass/fail line.
 3. Add the module to `MODULES` in `tools/run_tests.py`.
 4. Document the module in the appropriate section above.
+
+
+## Secure wake access
+
+`python tools/test_secure_wake.py` runs the portable credential/permission/renewal
+state machine, strict command decoder, administrator browser-boundary helpers,
+and loopback TLS/simulated USB client tests. It is included in `validate_all.py`.
+Use `CJSON_SOURCE` for the pinned SDK cJSON source; host OpenSSL headers/library
+are required. `SECURE_WAKE_SANITIZE=1` enables host ASan/UBSan on Linux.
+`python tools/test_secure_wake.py --browser` additionally exercises the actual
+management page with fictional API data (Playwright, Pillow, zxing-cpp). No
+device is contacted. See [setup and security boundaries](SECURE-WAKE.md).
