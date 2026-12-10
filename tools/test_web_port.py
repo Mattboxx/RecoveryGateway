@@ -32,6 +32,7 @@ fixture = r'''
 #include "json_guard.h"
 typedef int esp_err_t;
 #define ESP_OK 0
+#define SW_HTTPS_PORT 9443
 #define ESP_FAIL -1
 #define ESP_ERR_INVALID_ARG -2
 #define ESP_ERR_INVALID_STATE -3
@@ -106,6 +107,7 @@ static esp_err_t httpd_resp_sendstr(httpd_req_t *req, const char *text) {
 tests = r'''
 int main(void) {
     bool changed = true;
+    assert(web_ui_save_port(SW_HTTPS_PORT, &changed) == ESP_ERR_INVALID_ARG && !changed && writes == 0);
     assert(web_ui_configured_port() == 80 && web_ui_port_reserved(80));
     read_failed = true; assert(web_ui_configured_port() == 80); read_failed = false;
     web_ui_set_active_port(80);
@@ -122,7 +124,7 @@ int main(void) {
     assert(web_ui_save_port(0, &changed) == ESP_ERR_INVALID_ARG && !changed && writes == before);
     httpd_req_t request = {.body = "{\"web_port\":2222}"};
     assert(system_save_handler(&request) == ESP_OK && request.status == 409 && writes == before);
-    const char *bad[] = {"0", "-1", "65536", "1e99", "1e999", "1.5", "true", "\"80\"", "null"};
+    const char *bad[] = {"9443", "0", "-1", "65536", "1e99", "1e999", "1.5", "true", "\"80\"", "null"};
     char body[80];
     for (unsigned i = 0; i < sizeof bad / sizeof bad[0]; i++) {
         snprintf(body, sizeof body, "{\"web_port\":%s}", bad[i]); request.body = body;

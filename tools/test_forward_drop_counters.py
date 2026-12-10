@@ -67,7 +67,7 @@ assert wg.index('if (result != ERR_OK) wg_tx_count_drop(&s_wg_tx_send_failed);',
 alloc = wg.index('// Failed to allocate memory\n\t\t\t\twg_tx_count_drop(&s_wg_tx_alloc_failed);')
 assert wg.rindex('if (pbuf) {', 0, alloc) > send_call - 6000
 
-fixture = r'''
+fixture = '#define SW_HTTPS_PORT 9443\n' + r'''
 #include <assert.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -178,6 +178,7 @@ int main(void) {
         FRAME(5, 0x0800, own, 17, 41641, 0);      assert(netif_hooks_sta_frame_priority(&pb[5], own, 8080));  /* WireGuard */
         FRAME(6, 0x0800, own, 1, 0, 0);           assert(netif_hooks_sta_frame_priority(&pb[6], own, 8080));  /* ICMP */
         FRAME(7, 0x0800, own, 6, 8080, 0);        assert(netif_hooks_sta_frame_priority(&pb[7], own, 8080));  /* web UI */
+        FRAME(14, 0x0800, own, 6, SW_HTTPS_PORT, 0); assert(netif_hooks_sta_frame_priority(&pb[14], own, 8080)); /* secure wake */
         FRAME(8, 0x0800, own, 6, 50000, 0);       assert(netif_hooks_sta_frame_priority(&pb[8], own, 8080));  /* own client */
         FRAME(9, 0x0800, own, 6, 8443, 0);        assert(!netif_hooks_sta_frame_priority(&pb[9], own, 8080)); /* service port */
         FRAME(10, 0x0800, own, 6, 8443, 0x01);    assert(netif_hooks_sta_frame_priority(&pb[10], own, 8080)); /* later fragment */

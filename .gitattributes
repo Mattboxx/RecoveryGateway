@@ -6,3 +6,6 @@ licenses/*.txt -text -whitespace
 website/assets/esp-web-tools/*/DEPENDENCY-LICENSES.txt -text -whitespace
 website/firmware/*/FIRMWARE-LICENSES.txt -whitespace
 licenses/releases/** -text -whitespace
+
+# Preserve the audited vendored QR bytes on every checkout.
+main/wake_access/vendor/qrcode.js -text whitespace=cr-at-eol

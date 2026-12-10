@@ -26,6 +26,7 @@
 #include "tailscale_config.h"
 #include "netif_hooks.h"
 #include "web_ui.h"
+#include "sw_service.h"
 #include "esp_log.h"
 #include "esp_attr.h"
 
@@ -265,7 +266,7 @@ static esp_err_t validate_rules_locked(const tailnet_forward_rule_t *rules,int c
         ip4_addr_t a;if(ip4addr_aton(r->destination,&a)&&!cgnat(lwip_ntohl(a.addr))){if(error)snprintf(error,en,"Rule %d destination must be in 100.64.0.0/10",i+1);return ESP_ERR_INVALID_ARG;}
         for(int j=0;j<i;j++)if(rules[j].enabled&&r->enabled&&rules[j].proto==r->proto&&rules[j].listen_port==r->listen_port){if(error)snprintf(error,en,"Duplicate listen port in rule %d",i+1);return ESP_ERR_INVALID_STATE;}
         if(r->enabled&&portmap_listen_conflicts(r->proto,r->listen_port)){if(error)snprintf(error,en,"Rule %d conflicts with AP-side forwarding",i+1);return ESP_ERR_INVALID_STATE;}
-        if(r->enabled&&r->proto==TAILNET_FORWARD_PROTO_TCP&&web_ui_port_reserved(r->listen_port)){if(error)snprintf(error,en,"Rule %d conflicts with the Web UI port",i+1);return ESP_ERR_INVALID_STATE;}
+        if(r->enabled&&(sw_port_reserved(r->proto,r->listen_port)||(r->proto==TAILNET_FORWARD_PROTO_TCP&&web_ui_port_reserved(r->listen_port)))){if(error)snprintf(error,en,"Rule %d conflicts with the Web UI port",i+1);return ESP_ERR_INVALID_STATE;}
         if(r->enabled&&r->proto==TAILNET_FORWARD_PROTO_TCP&&tailscale_exit_server_active()&&r->listen_port==tailscale_peerapi_port()){if(error)snprintf(error,en,"Rule %d conflicts with the exit-node DNS port",i+1);return ESP_ERR_INVALID_STATE;}
     }
     return ESP_OK;

@@ -44,7 +44,7 @@ DRIVERS+=['notify_api']
 DRIVERS+=['log_capture','routes_validation']
 DRIVERS+=['power_diagnostics','power_diagnostics_ui']
 DRIVERS+=['wifi_lease']
-DRIVERS+=['wifi_scan']
+DRIVERS+=['wifi_scan','secure_wake']
 # Drivers own their compiler switches. Discover their literal environment
 # lookups so new fixture switches do not need a second registry.
 SANITIZER_GET = re.compile(r"""\b(?:os\.environ\.get|os\.getenv)\(\s*['"]([A-Z][A-Z0-9_]*_SANITIZE)['"]""")
@@ -164,6 +164,7 @@ def main():
         run('sensitive-history',[sys.executable,'tools/check_sensitive_data.py','--history'])
         run('sensitive-dependency',[sys.executable,'tools/check_sensitive_data.py','--repository','external/microlink'])
     if args.browser:
+        run('secure-wake-browser',[sys.executable,'-m','unittest','discover','-s','tests/secure_wake','-p','test_admin_page.py'])
         runtime=Path.home()/'.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules'
         if runtime.is_dir():env.setdefault('NODE_PATH',str(runtime))
         run('browser',['node','tools/test_automation_ui.cjs'])

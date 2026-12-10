@@ -24,6 +24,7 @@ fixture=r'''
 #include <stdlib.h>
 #include <ctype.h>
 typedef int esp_err_t;
+#include "sw_service.h"
 #define ESP_OK 0
 #define ESP_FAIL -1
 #define ESP_ERR_INVALID_ARG -2
@@ -152,6 +153,10 @@ int main(void) {
     }
     memset(&st,0,sizeof st); st.magic=STORE_MAGIC; st.rules[0]=rule; load(&st);
     char why[128]; tailnet_forward_rule_t changed=rule; changed.listen_port=3333;
+    tailnet_forward_rule_t reserved=rule;unsigned reserved_writes=writes;
+    reserved.listen_port=SW_HTTPS_PORT;assert(tailnet_forward_set_all(&reserved,1,why,sizeof why)==ESP_ERR_INVALID_STATE);
+    reserved.proto=17;reserved.listen_port=SW_CONTROL_PORT;assert(tailnet_forward_set_all(&reserved,1,why,sizeof why)==ESP_ERR_INVALID_STATE);
+    assert(writes==reserved_writes && tailnet_forward_get(0,&out,NULL) && out.listen_port==2222);
     for(fail_phase=1;fail_phase<=3;fail_phase++) {
         assert(tailnet_forward_set_all(&changed,1,why,sizeof why)==ESP_FAIL);
         assert(tailnet_forward_get(0,&out,NULL) && out.listen_port==2222);

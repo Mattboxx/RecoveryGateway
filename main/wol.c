@@ -197,7 +197,7 @@ static bool wol_lan_address(esp_netif_ip_info_t *info)
     return uplink_address(uplink_local_netif(), info);
 }
 
-esp_err_t wol_send_mac_count(const uint8_t mac[6], const char *broadcast, uint16_t port, uint8_t *sent)
+static esp_err_t wol_send_mac_count_impl(const uint8_t mac[6], const char *broadcast, uint16_t port, uint8_t *sent, unsigned timeout_ms)
 {
     if (!sent) return ESP_ERR_INVALID_ARG;
     *sent = 0;
@@ -233,6 +233,10 @@ esp_err_t wol_send_mac_count(const uint8_t mac[6], const char *broadcast, uint16
             return ESP_FAIL;
         }
     }
+    if (timeout_ms) {
+        struct timeval timeout = {.tv_sec = timeout_ms / 1000, .tv_usec = (timeout_ms % 1000) * 1000};
+        if (setsockopt(sock, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof timeout) != 0) { close(sock); return ESP_FAIL; }
+    }
     int yes = 1;
     if (setsockopt(sock, SOL_SOCKET, SO_BROADCAST, &yes, sizeof yes) != 0) {
         close(sock);
@@ -256,6 +260,12 @@ esp_err_t wol_send_mac_count(const uint8_t mac[6], const char *broadcast, uint16
     else ESP_LOGE(TAG, "magic packet send failed for %s", mac_text);
     return result;
 }
+
+esp_err_t wol_send_mac_count(const uint8_t mac[6], const char *broadcast, uint16_t port, uint8_t *sent)
+{ return wol_send_mac_count_impl(mac, broadcast, port, sent, 0); }
+
+esp_err_t wol_send_mac_count_bounded(const uint8_t mac[6], const char *broadcast, uint16_t port, uint8_t *sent)
+{ return wol_send_mac_count_impl(mac, broadcast, port, sent, 500); }
 
 esp_err_t wol_send_mac(const uint8_t mac[6], const char *broadcast, uint16_t port)
 {

@@ -18,6 +18,7 @@
 #include "forwarding_config.h"
 #include "eth_uplink.h"
 #include "web_ui.h"
+#include "sw_service.h"
 #include "tailscale_config.h"
 #include "freertos/FreeRTOS.h"
 
@@ -154,7 +155,7 @@ static esp_err_t set_all_locked(const portmap_entry_t *arr, int count)
         if(arr[i].valid>1)return ESP_ERR_INVALID_ARG;
         if (!memchr(arr[i].name, 0, sizeof arr[i].name)) return ESP_ERR_INVALID_ARG;
         if (tailnet_forward_listen_conflicts(arr[i].proto, arr[i].ext_port)) return ESP_ERR_INVALID_STATE;
-        if (arr[i].proto == PORTMAP_PROTO_TCP && web_ui_port_reserved(arr[i].ext_port)) return ESP_ERR_INVALID_STATE;
+        if (sw_port_reserved(arr[i].proto, arr[i].ext_port) || (arr[i].proto == PORTMAP_PROTO_TCP && web_ui_port_reserved(arr[i].ext_port))) return ESP_ERR_INVALID_STATE;
         if (arr[i].proto == PORTMAP_PROTO_TCP && tailscale_exit_server_active()
             && arr[i].ext_port == tailscale_peerapi_port()) return ESP_ERR_INVALID_STATE;
         for (int j = 0; j < i; j++)
@@ -235,7 +236,7 @@ static __attribute__((noinline)) bool portmap_install_cb(void)
     int ap_installed = 0, tailnet_installed = 0;
     for (int i = 0; i < PORTMAP_MAX; i++) {
         if (!table[i].valid) continue;
-        if (table[i].proto == PORTMAP_PROTO_TCP && web_ui_port_reserved(table[i].ext_port)) continue;
+        if (sw_port_active(table[i].proto, table[i].ext_port) || (table[i].proto == PORTMAP_PROTO_TCP && web_ui_port_reserved(table[i].ext_port))) continue;
         if (ip_portmap_add(table[i].proto, bind_ip, table[i].ext_port,
                            table[i].int_ip, table[i].int_port)) {
             s_installed[s_installed_count++] = (installed_t){table[i].proto, table[i].ext_port};
@@ -245,7 +246,7 @@ static __attribute__((noinline)) bool portmap_install_cb(void)
     for (int i = 0; i < mapping_count; i++) {
         tailnet_forward_mapping_t *m=&mappings[i];
         m->binding_ip_nbo=bind_ip;
-        if (m->rule.proto == TAILNET_FORWARD_PROTO_TCP && web_ui_port_reserved(m->rule.listen_port)) {
+        if (sw_port_active(m->rule.proto, m->rule.listen_port) || (m->rule.proto == TAILNET_FORWARD_PROTO_TCP && web_ui_port_reserved(m->rule.listen_port))) {
             tailnet_forward_mark_installed(m, false, "Web UI listener conflict");
             continue;
         }

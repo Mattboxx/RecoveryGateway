@@ -51,6 +51,22 @@ if(NOT _gz_rc EQUAL 0)
 endif()
 message(STATUS "index.html: ${_gz_out}")
 
+# Keep the separate HTTPS management page self-contained. Its stylesheet comes
+# from the main dashboard, and its vendored QR encoder never uses a CDN.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+             "${CMAKE_CURRENT_LIST_DIR}/../tools/prepare_admin_page.py"
+             "${CMAKE_CURRENT_LIST_DIR}/wake_access/manage.html"
+             "${CMAKE_CURRENT_LIST_DIR}/wake_access/vendor/qrcode.js")
+execute_process(
+    COMMAND ${Python3_EXECUTABLE}
+            "${CMAKE_CURRENT_LIST_DIR}/../tools/prepare_admin_page.py"
+            "${CMAKE_CURRENT_LIST_DIR}/sw_admin_page.h"
+    RESULT_VARIABLE _wake_page_rc
+    ERROR_VARIABLE _wake_page_err)
+if(NOT _wake_page_rc EQUAL 0)
+    message(FATAL_ERROR "Wake access page generation failed: ${_wake_page_err}")
+endif()
+
 # Per-board "<name>.local" (lan_name.c): lwIP's own mDNS responder from the
 # pinned SDK, compiled here; ESP-IDF builds only its separate mdns component.
 # lwip_mdns/mdns.c is the SDK file with patches for netif teardown and probing on an
@@ -65,7 +81,7 @@ endif()
 if(CONFIG_TSR_DDNS)
     list(APPEND _tsr_optional "ddns.c")
 endif()
-idf_component_register(SRCS "main.c" ${_tsr_optional}
+idf_component_register(SRCS "sw_credentials.c" "sw_vault.c" "sw_protocol.c" "sw_service.c" "sw_usb.c" "sw_admin.c" "sw_certificate.c" "sw_maintenance.c" "main.c" ${_tsr_optional}
                             "ap_policy.c"
                             "mesh_relay.c"
                             "log_capture.c"
@@ -138,7 +154,7 @@ idf_component_register(SRCS "main.c" ${_tsr_optional}
                     PRIV_REQUIRES esp_wifi nvs_flash esp_event esp_netif esp_timer
                                   lwip microlink wpa_supplicant
                                   esp-tls mbedtls
-                                  esp_http_server espressif__cjson esp_app_format
+                                  esp_https_server esp_driver_usb_serial_jtag esp_http_server espressif__cjson esp_app_format
                                   acl sdlog remote_console
                                   web_password net_diag dhcpserver
                                   espcoredump dns_relay snmp_agent cli task_reaper

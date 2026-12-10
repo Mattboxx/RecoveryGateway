@@ -18,6 +18,7 @@
 #include "lwip/tcpip.h"
 #include "netif/ethernet.h"
 #include "web_ui.h"
+#include "sw_service.h"
 #include "first_boot.h"
 
 #include <string.h>
@@ -156,7 +157,7 @@ bool netif_hooks_sta_frame_priority(const struct pbuf *p, uint32_t own_ip, uint1
     if (proto != 6) return true;                     /* ICMP, UDP, others to the gateway */
     if (((ip[6] & 0x1fu) | ip[7]) || p->len < 14 + ihl + 4) return true;  /* fragment/short */
     uint16_t dport = (uint16_t)((ip[ihl + 2] << 8) | ip[ihl + 3]);
-    return dport == web_port || dport >= STA_EPHEMERAL_FIRST;
+    return dport == SW_HTTPS_PORT || dport == web_port || dport >= STA_EPHEMERAL_FIRST;
 }
 
 /* Runs in the TCPIP thread for every counted STA frame. */
