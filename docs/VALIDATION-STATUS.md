@@ -1,5 +1,11 @@
 # Validation records
 
+## 3.1.9-dev.1 external heartbeat
+
+Implementation and offline validation in progress on `feat/heartbeat-20261213`.
+Full logs under ignored `build/heartbeat-319/`. Hardware/provider credential,
+missed-heartbeat alert and loaded routing performance validation remain pending.
+
 The active relay increment is generic UDP only: exact group/port preservation,
 no link-local forwarding or application-specific translation, lazy enabled-only
 PSRAM workspace, and versioned settings requiring review after migration.

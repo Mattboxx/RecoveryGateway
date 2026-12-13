@@ -32,6 +32,13 @@ bool ota_writer_try_acquire(void)
     portEXIT_CRITICAL(&s_writer_lock);
     return available;
 }
+bool ota_writer_active(void)
+{
+    portENTER_CRITICAL(&s_writer_lock);
+    bool active = s_writer_active;
+    portEXIT_CRITICAL(&s_writer_lock);
+    return active;
+}
 void ota_writer_release(void)
 {
     portENTER_CRITICAL(&s_writer_lock);
