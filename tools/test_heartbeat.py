@@ -76,20 +76,38 @@ with tempfile.TemporaryDirectory() as tmp:
 #define HTTPD_400_BAD_REQUEST 400
 #define HTTPD_500_INTERNAL_SERVER_ERROR 500
 #define portMAX_DELAY 1
+#define pdTRUE 1
+#define pdPASS 1
+#define MALLOC_CAP_INTERNAL 1
+#define MALLOC_CAP_8BIT 2
+#define MALLOC_CAP_SPIRAM 4
 typedef struct {int content_len; const char *body; int offset;} httpd_req_t;
 static heartbeat_config_t config,disk;
 static bool running,ever,auth=true,store_fails;
 static unsigned failures,writes;
-static int last_http,reply_code,lock;
+static int last_http,reply_code,lock=1;
 static int64_t next_us,last_ok_us;
 static const char *status="Disabled";
 static char response[512];
+static bool updating,connected=true,allocation_ok=true,lock_available=true;
+static unsigned tasks;
+static size_t free_internal=40000,largest=16000;
 static void wipe(void *p,size_t n){memset(p,0,n);}
 static int64_t esp_timer_get_time(void){return 4000000;}
 static int web_ui_require_auth(httpd_req_t *r){(void)r;return auth?0:-1;}
 static int web_ui_require_password_session(httpd_req_t *r){return web_ui_require_auth(r);}
-static void xSemaphoreTake(int l,int wait){(void)l;(void)wait;}
+static int xSemaphoreTake(int l,int wait){(void)l;(void)wait;return lock_available;}
 static void xSemaphoreGive(int l){(void)l;}
+static bool ota_remote_busy(void){return updating;}
+static bool ota_writer_active(void){return updating;}
+static bool uplink_internet_ready(void){return connected;}
+static size_t heap_caps_get_free_size(unsigned c){(void)c;return free_internal;}
+static size_t heap_caps_get_largest_free_block(unsigned c){(void)c;return largest;}
+static void worker(void *arg){(void)arg;}
+static int xTaskCreateWithCaps(void(*job)(void*),const char *name,unsigned stack,void *arg,int priority,void *handle,unsigned caps){
+    (void)arg;(void)priority;(void)handle;assert(job==worker&&stack==8192&&!strcmp(name,"heartbeat"));
+    assert(caps==(MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));tasks++;return allocation_ok;
+}
 static int httpd_req_recv(httpd_req_t *r,char *p,int n){
     if(n>17)n=17;memcpy(p,r->body+r->offset,(size_t)n);r->offset+=n;return n;
 }
@@ -102,7 +120,7 @@ static int httpd_resp_sendstr(httpd_req_t *r,const char *s){(void)r;snprintf(res
 static void httpd_resp_set_type(httpd_req_t *r,const char *s){(void)r;(void)s;}
 static void httpd_resp_set_hdr(httpd_req_t *r,const char *a,const char *b){(void)r;(void)a;(void)b;}
 static void httpd_resp_set_status(httpd_req_t *r,const char *s){(void)r;reply_code=atoi(s);}
-''' + core + source[source.index('static esp_err_t get_status('):source.index('esp_err_t heartbeat_register_http(')] + r'''
+''' + core + source[source.index('void heartbeat_poll(void)'):source.index('void heartbeat_init(void)')] + source[source.index('static esp_err_t get_status('):source.index('esp_err_t heartbeat_register_http(')] + r'''
 static int post(const char *s){
     response[0]=0;reply_code=200;httpd_req_t r={(int)strlen(s),s,0};save_config(&r);return reply_code;
 }
@@ -125,7 +143,18 @@ int main(void){
     assert(post("{\"enabled\":true,\"interval_s\":300,\"url\":\"https://hc-ping.com/a\\u0000bad\"}")==400);
     assert(post("{\"enabled\":false,\"interval_s\":300,\"clear_url\":true}")==200&&!config.url[0]);
     assert(post("{\"enabled\":true,\"interval_s\":300}")==400);
+    next_us=0;heartbeat_poll();assert(tasks==0); /* disabled owns no worker */
+    assert(post(valid)==200);next_us=0;updating=true;heartbeat_poll();assert(!tasks&&!running);updating=false;
+    next_us=0;connected=false;heartbeat_poll();assert(!tasks&&!running);connected=true;
+    next_us=0;largest=4096;heartbeat_poll();assert(!tasks&&!running);largest=16000;
+    next_us=0;free_internal=10000;heartbeat_poll();assert(!tasks&&!running);free_internal=40000;
+    next_us=0;lock_available=false;heartbeat_poll();assert(!tasks);lock_available=true;
+    allocation_ok=false;heartbeat_poll();assert(tasks==1&&!running&&next_us>esp_timer_get_time());
+    heartbeat_poll();assert(tasks==1); /* bounded OOM retry */
+    next_us=0;allocation_ok=true;heartbeat_poll();assert(tasks==2&&running);
+    heartbeat_poll();assert(tasks==2); /* one request at a time */
     puts("PASS heartbeat actual API: authorization, short reads, persistence failure, in-flight exclusion, secret redaction, clear and malformed settings");
+    puts("PASS heartbeat actual scheduler: disabled, OTA, uplink, low heap, fragmented heap, busy lock, worker OOM and single-worker admission");
 }
 '''
     (p / 'api.c').write_text(api)

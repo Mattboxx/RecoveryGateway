@@ -2,8 +2,12 @@
 
 ## 3.1.9-dev.1 external heartbeat
 
-Implementation and offline validation in progress on `feat/heartbeat-20261213`.
-Full logs under ignored `build/heartbeat-319/`. Hardware/provider credential,
+Offline C core/API/scheduler tests, local/GitHub OTA regression tests, generated
+page variants, Chrome UI at 390/1440 pixels and ESP32-S3 build passed on
+`feat/heartbeat-20261213`. Full logs under ignored `build/heartbeat-319/`.
+The build reports 61,020 bytes static internal RAM and 2,798,651 bytes of app
+sections; these are linker figures, not runtime TLS heap measurements.
+Hardware/provider credential,
 missed-heartbeat alert and loaded routing performance validation remain pending.
 
 The active relay increment is generic UDP only: exact group/port preservation,
