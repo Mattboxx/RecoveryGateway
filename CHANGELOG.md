@@ -6,6 +6,13 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- Optional HTTPS availability heartbeat for Healthchecks.io, Uptime Kuma push
+  monitors and compatible services. Configure a secret ping URL and interval in
+  Automation → Notifications to receive external alerts for missed check-ins.
+  Disabled by default, with certificate verification and bounded retries.
+
 ## [3.1.8] - 2026-12-07
 
 ### Fixed

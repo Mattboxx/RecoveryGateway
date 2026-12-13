@@ -4,6 +4,7 @@
 /* Opt-in GitHub release updates; no telemetry or credential upload. */
 #pragma once
 #include <stdbool.h>
+bool ota_remote_busy(void);
 #include <stdint.h>
 #include "esp_err.h"
 #include "cJSON.h"
