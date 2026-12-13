@@ -159,7 +159,11 @@ int main(void){
 '''
     (p / 'api.c').write_text(api)
     cjson = Path(os.environ.get('CJSON_SOURCE', ROOT/'managed_components/espressif__cjson/cJSON/cJSON.c'))
+    if cjson.is_file():
+        json_flags = ['-I', str(cjson.parent), str(cjson)]
+    else:
+        json_flags = subprocess.check_output(['pkg-config', '--cflags', '--libs', 'libcjson'], text=True).split()
     subprocess.run([os.environ.get('CC', 'gcc'), *flags, '-Wno-misleading-indentation',
-                    '-I', str(p), '-I', str(ROOT/'main'), '-I', str(cjson.parent),
-                    str(p/'api.c'), str(cjson), '-o', str(binary)], check=True)
+                    '-I', str(p), '-I', str(ROOT/'main'),
+                    str(p/'api.c'), *json_flags, '-o', str(binary)], check=True)
     subprocess.run([str(binary)], check=True, timeout=30)
