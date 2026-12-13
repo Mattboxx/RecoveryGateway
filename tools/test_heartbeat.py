@@ -163,6 +163,8 @@ int main(void){
         json_flags = ['-I', str(cjson.parent), str(cjson)]
     else:
         json_flags = subprocess.check_output(['pkg-config', '--cflags', '--libs', 'libcjson'], text=True).split()
+    if os.name != 'nt':
+        json_flags += ['-lm']
     subprocess.run([os.environ.get('CC', 'gcc'), *flags, '-Wno-misleading-indentation',
                     '-I', str(p), '-I', str(ROOT/'main'),
                     str(p/'api.c'), *json_flags, '-o', str(binary)], check=True)
