@@ -1,5 +1,12 @@
 # Feature implementation and validation matrix
 
+Optional HTTPS availability heartbeat (3.1.9-dev.1): implemented in
+`heartbeat.c` with authenticated UI/API, write-only URL, periodic admission,
+limited retries and resource checks. Host core/API/scheduler tests, OTA
+regressions, desktop/mobile browser fixtures and ESP32-S3 build passed.
+Real provider alerts, persistence and loaded-device resource checks pending in
+`docs/HEARTBEAT.md` and the private `build/heartbeat-319/` records.
+
 The active relay increment is generic UDP only: exact group/port preservation,
 no link-local forwarding or application-specific translation, lazy enabled-only
 PSRAM workspace, and versioned settings requiring review after migration.

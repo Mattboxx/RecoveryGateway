@@ -172,7 +172,25 @@ int main(void){
     assert(probe_dns_address(&local,&address)==0 && address==received);
     assert(probe_wait_budget(1000,1001)==1 && !probe_wait_budget(1000,1000) && probe_wait_budget(0,5000)==1000);
     for(unsigned i=0;i<100;i++)event_locked(J_TIMEOUT,0);assert(event_seq>100);
-    puts("PASS: actual ops settings/profile bounds, NVS failures/commit, bounded event ring and recovery result transitions (synthetic only)");
+    /* Scheduled monitor: one missed 1 s probe is only suspect; the outage alert
+     * needs a second consecutive failure and fires once per outage. */
+    #define MON(r) do{job.id++;job.state=J_PRECHECK;job.notify_result=false;local=job;apply_probe_locked(&local,(r),10);}while(0)
+    memset(results,0,sizeof results);
+    job=(job_t){.id=20,.index=0,.deadline=99999,.profile=p};job.profile.notify=true;
+    MON(0);assert(job.state==J_TIMEOUT && results[0].monitor_state==MONITOR_DOWN && !job.notify_result); /* never seen up */
+    MON(1);assert(job.state==J_REACHABLE && results[0].monitor_state==MONITOR_REACHABLE && !job.notify_result);
+    MON(0);assert(job.state==J_TIMEOUT && results[0].monitor_state==MONITOR_SUSPECT && !job.notify_result);
+    MON(1);assert(results[0].monitor_state==MONITOR_REACHABLE && !job.notify_result); /* transient miss: silent */
+    MON(0);assert(results[0].monitor_state==MONITOR_SUSPECT && !job.notify_result);
+    MON(0);assert(results[0].monitor_state==MONITOR_DOWN && job.notify_result);   /* confirmed outage */
+    MON(0);assert(results[0].monitor_state==MONITOR_DOWN && !job.notify_result);  /* no repeat */
+    MON(1);MON(0);MON(-1);assert(job.state==J_UNKNOWN && results[0].monitor_state==MONITOR_SUSPECT && !job.notify_result);
+    MON(0);assert(results[0].monitor_state==MONITOR_DOWN && job.notify_result);   /* unknown is no evidence */
+    job.profile.notify=false;MON(1);MON(0);MON(0);assert(results[0].monitor_state==MONITOR_DOWN && !job.notify_result);
+    job.profile.notify=true;job.manual=true;MON(1);MON(0);assert(job.state==J_WAIT && results[0].monitor_state==MONITOR_DOWN);
+    job.manual=false;memset(results,0,sizeof results);MON(1);job.device.mac[0]=1;MON(0);
+    assert(results[0].monitor_state==MONITOR_DOWN && !job.notify_result);          /* replaced device starts unobserved */
+    puts("PASS: actual ops settings/profile bounds, NVS failures/commit, bounded event ring, recovery result and confirmed-outage monitor transitions (synthetic only)");
 }
 '''
 with tempfile.TemporaryDirectory(prefix='ops-core-') as directory:

@@ -3,6 +3,7 @@
  * and LICENSE-EXCEPTION.md. */
 /* One sampler for UI, MQTT and ntfy; no request-time task-list allocation. */
 #include "runtime_metrics.h"
+#include "heartbeat.h"
 #include "control_validation.h"
 #include "homelab_ops.h"
 #include "mesh_relay.h"
@@ -65,6 +66,7 @@ static void sample_task(void *arg)
         portmap_retry_pending();
         ota_flash_retry_binding();
         power_history_tick();
+        heartbeat_poll();
         tailscale_retry_peer_dns();
 #if CONFIG_TSR_SNMP
         snmp_agent_retry();

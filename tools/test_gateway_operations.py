@@ -110,14 +110,21 @@ int main(void) {
     finish_locked(J_TIMEOUT); assert(!job.notify_result); /* no prior positive observation */
     finish_locked(J_REACHABLE); assert(!job.notify_result);
     finish_locked(J_UNKNOWN); assert(!job.notify_result);
-    finish_locked(J_TIMEOUT); assert(job.notify_result);
+    finish_locked(J_TIMEOUT); assert(!job.notify_result); /* one missed check is only suspect */
+    finish_locked(J_REACHABLE); assert(!job.notify_result); /* answered again: no alert */
+    finish_locked(J_TIMEOUT); assert(!job.notify_result);
+    finish_locked(J_UNKNOWN); assert(!job.notify_result); /* no evidence either way */
+    finish_locked(J_TIMEOUT); assert(job.notify_result); /* second consecutive failure */
     notify_job_result(&job);
     assert(sent==1 && strstr(notice,"Device: Fixture NAS\nCheck: no response.") && !strstr(notice,"WoL"));
     finish_locked(J_TIMEOUT); assert(!job.notify_result);
     finish_locked(J_REACHABLE); assert(!job.notify_result);
+    finish_locked(J_TIMEOUT); assert(!job.notify_result);
     finish_locked(J_TIMEOUT); assert(job.notify_result);
+    finish_locked(J_REACHABLE); finish_locked(J_TIMEOUT); assert(!job.notify_result);
     job.device.mac[5]=3;
     finish_locked(J_TIMEOUT); assert(!job.notify_result); /* another MAC cannot inherit an outage */
+    finish_locked(J_TIMEOUT); assert(!job.notify_result);
     job.manual=job.wake=true;
     finish_locked(J_REACHABLE); assert(job.notify_result);
     notify_job_result(&job); assert(sent==2 && strstr(notice,"Wake packet: not sent"));
@@ -138,7 +145,7 @@ int main(void) {
     job.origin=OPS_RECOVERY_LOCAL;job.destination=0;
     job.profile.notify=0;
     finish_locked(J_REACHABLE); assert(!job.notify_result);
-    puts("PASS: manual recovery outcomes and one alert per new monitored outage");
+    puts("PASS: manual recovery outcomes and one alert per confirmed monitored outage");
 }
 ''', cjson=True)
 

@@ -532,6 +532,16 @@ esp_err_t ota_remote_request(bool install)
     xSemaphoreGive(s_lock); return ESP_OK;
 }
 
+bool ota_remote_busy(void)
+{
+    if (!s_lock) return false;
+    /* Maintenance callers must not wait behind settings or flash work. */
+    if (xSemaphoreTake(s_lock, 0) != pdTRUE) return true;
+    bool busy = s_state.busy || s_state.restart_pending;
+    xSemaphoreGive(s_lock);
+    return busy;
+}
+
 void ota_remote_init(void)
 {
     if (s_lock) return;

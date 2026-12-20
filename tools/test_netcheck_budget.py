@@ -136,8 +136,13 @@ static int nc_recvfrom(int s, void *buf, size_t len, int f, struct nc_sockaddr *
     memset(b, 0, 20);
     b[0] = 0x01; b[1] = 0x01; b[4] = 0x21; b[5] = 0x12; b[6] = 0xA4; b[7] = 0x42;
     memcpy(b + 8, q[pending].txid, 12);
+    /* XOR-MAPPED-ADDRESS 203.0.113.7:40000 from the probe's own socket */
+    b[3] = 12;
+    const uint8_t xma[12] = {0x00, 0x20, 0x00, 0x08, 0x00, 0x01, 0x9c ^ 0x21, 0x40 ^ 0x12,
+                             203 ^ 0x21, 0 ^ 0x12, 113 ^ 0xA4, 7 ^ 0x42};
+    memcpy(b + 20, xma, sizeof xma);
     q[pending].live = 0; pending = -1;
-    return 20;
+    return 32;
 }
 static struct nc_sockaddr_in dns_addr;
 static struct nc_addrinfo dns_res = { AF_INET, SOCK_DGRAM, (struct nc_sockaddr *)&dns_addr, NULL };
@@ -173,6 +178,8 @@ int main(void) {
     uint16_t best = ml_netcheck_pick_best_derp(&ml);
     uint64_t t1 = now_us / 1000;
     if (best != 9 || ml.derp_rtt_ms[8] != 21 || ml.derp_rtt_ms[0] == 0) { printf("FAIL all-answer pick %u\n", best); return 1; }
+    /* The probe socket's mapping is not the DISCO socket's: never an endpoint source. */
+    if (ml.stun_public_ip != 0) { puts("FAIL netcheck recorded a public IP"); return 1; }
     /* 2. one region silent */
     setup(R); rtt_ms[9] = 21; rtt_ms[5] = -1;
     best = ml_netcheck_pick_best_derp(&ml);

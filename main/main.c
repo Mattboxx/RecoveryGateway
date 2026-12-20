@@ -16,6 +16,7 @@
 */
 #include <string.h>
 #include "runtime_metrics.h"
+#include "heartbeat.h"
 #include "homelab_ops.h"
 #include "microlink.h"
 #include "ap_policy.h"
@@ -1224,6 +1225,7 @@ void app_main(void)
     microlink_json_memory_init();
     remove_legacy_outbound_settings();
     ota_remote_init();
+    heartbeat_init();
     layout_migration_init();   /* 2.x layout detection; the bridge may resume */
 
     /* Install the ESP_LOG ring buffer + RTC-NOINIT pre-crash buffer as

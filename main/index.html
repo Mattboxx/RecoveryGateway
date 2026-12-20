@@ -4067,6 +4067,18 @@
       </div>
 
       <div class="subpage" data-sub="notifications" role="tabpanel" aria-label="Notifications">
+      <div class="card feature-card mt-4" id="heartbeat-card" data-feature-state="unknown">
+        <div class="card-header"><div class="card-header-left"><span class="card-title">External availability heartbeat</span></div><span class="badge badge-neutral" id="heartbeat-badge">—</span></div>
+        <div class="card-body">
+          <label class="feature-switch"><input type="checkbox" id="heartbeat-enabled"><span class="feature-switch-track" aria-hidden="true"></span><span>Send periodic HTTPS heartbeat</span></label>
+          <p class="form-hint">Healthchecks.io, Uptime Kuma push monitors or a compatible service can alert you when this gateway stops checking in. Works without Tailscale or Home Assistant. Missing heartbeats can mean a device, power, Internet or monitoring-service problem.</p>
+          <div class="form-group"><label class="form-label" for="heartbeat-url">Secret ping URL</label><input class="input mono" type="password" id="heartbeat-url" maxlength="383" autocomplete="new-password" placeholder="https://hc-ping.com/…"><span class="form-hint" id="heartbeat-url-hint">HTTPS GET only. Redirects are refused. Leave empty to keep the saved URL.</span></div>
+          <label class="form-hint"><input type="checkbox" id="heartbeat-clear"> Forget saved URL (turn heartbeat off first)</label>
+          <div class="form-group mt-4"><label class="form-label" for="heartbeat-interval">Interval (seconds)</label><input class="input" type="number" id="heartbeat-interval" value="300" min="60" max="86400" step="1"><span class="form-hint">Use the same interval on the monitoring service and add a grace period. For example, 300 seconds plus 300 seconds grace alerts after roughly 10 minutes without a heartbeat. Saving enabled settings schedules a real ping.</span></div>
+          <p class="form-hint" id="heartbeat-status" role="status">Loading…</p>
+        </div>
+        <div class="form-footer"><span class="form-footer-hint">The service receives your public IP and request timing. No settings or logs are sent. Disable the switch to stop future requests; an in-progress request must finish first.</span><div class="form-footer-actions"><button class="btn btn-secondary btn-md" id="heartbeat-refresh" type="button">Refresh status</button><button class="btn btn-primary btn-md" id="heartbeat-save" type="button" disabled>Save heartbeat settings</button></div></div>
+      </div>
       <!-- ===== ntfy alerts and commands ===== -->
       <div class="card feature-card mt-4" id="ntfy-card" data-feature-state="unknown" data-capability="ntfy">
         <div class="card-header">
@@ -6369,7 +6381,7 @@
       if (page === 'network') { if (typeof multicastUi !== 'undefined') multicastUi.load(); loadNetwork(); loadServiceLeases(); loadEthernet(); loadCellular(); loadServiceWatch(); ddnsUi.load(); }
       if (page === 'tailscale') { loadTailscale(); loadTailnetNames(); }
       if (page === 'firewall') loadFirewall();
-      if (page === 'automation') { loadWol(); loadMqtt(); loadNtfy(); ntUi.load(); }
+      if (page === 'automation') { loadWol(); loadMqtt(); loadNtfy(); ntUi.load(); heartbeatUi.load(); }
       if (page === 'operations') { loadWol(); loadOperations(); }
       if (page === 'system') { loadSystem(); loadProfiles(); loadMigration(); histUi.loadSnapshots(); }
       if (page === 'tools') { loadDiag(); loadPrecrashLog(); histUi.loadEvents(); loadOperations(); }
@@ -7845,6 +7857,49 @@
               marks: function () { if (s_caps) markGoals(s_caps); }};
     })();
     /* Dynamic DNS. */
+    var heartbeatUi = (function () {
+      var ready = false;
+      function el(name) { return document.getElementById('heartbeat-' + name); }
+      function state() {
+        var enabled = el('enabled').checked;
+        el('card').setAttribute('data-feature-state', enabled ? 'enabled' : 'disabled');
+        el('badge').textContent = enabled ? 'On' : 'Off';
+        el('save').disabled = !ready;
+      }
+      function load() {
+        ready = false; state();
+        return apiFetch('/api/heartbeat', {cache: 'no-store'}).then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.json();
+        }).then(function (d) {
+          el('enabled').checked = d.enabled;
+          el('interval').value = d.interval_s;
+          el('url').value = ''; el('clear').checked = false;
+          el('url-hint').textContent = (d.has_url ? 'A secret URL is saved. ' : 'No URL saved. ') + 'HTTPS GET only. Leave empty to keep it. Redirects are refused.';
+          el('status').textContent = d.status + (d.last_http ? ' · HTTP ' + d.last_http : '') + (d.last_ok_ago_s >= 0 ? ' · Last success ' + d.last_ok_ago_s + ' seconds ago' : '') + (d.failures ? ' · Consecutive failures ' + d.failures : '');
+          ready = true; state();
+        }).catch(function (e) { el('status').textContent = 'Could not load heartbeat settings: ' + e.message; });
+      }
+      el('enabled').onchange = state;
+      el('refresh').onclick = load;
+      el('save').onclick = function () {
+        var seconds = Number(el('interval').value);
+        if (!Number.isInteger(seconds) || seconds < 60 || seconds > 86400) {
+          el('status').textContent = 'Choose an interval from 60 to 86400 seconds.'; return;
+        }
+        var settings = {enabled: el('enabled').checked, interval_s: seconds, url: el('url').value, clear_url: el('clear').checked};
+        el('save').disabled = true;
+        apiFetch('/api/heartbeat', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(settings)}).then(function (r) {
+          if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'HTTP ' + r.status); });
+          return load();
+        }).catch(function (e) {
+          el('status').textContent = 'Heartbeat settings not saved: ' + e.message;
+          el('save').disabled = !ready;
+        });
+      };
+      return {load: load};
+    }());
+
     var ddnsUi = (function () {
       function el(id) { return document.getElementById(id); }
       var HINTS = {duckdns: ['Sub-domain', 'Comma-separated names without .duckdns.org.', 'Copy the token from your DuckDNS account.'],

@@ -1,5 +1,17 @@
 # Maintainer continuation
 
+## Optional HTTPS heartbeat, 3.1.9-dev.1
+
+Branch `feat/heartbeat-20261213` starts at Main `001f3a1`, independently of the
+local 3.1.8 diagnostic branch. Implementation in `main/heartbeat.c` and UI in
+Automation / Notifications. See `docs/HEARTBEAT.md`. Offline core/API/scheduler,
+OTA regressions, index variants, Chrome 390/1440 UI and ESP32-S3 build passed.
+Exact logs and artifact hashes go under ignored `build/heartbeat-319/`.
+Next: real provider check-in, settings persistence, TLS heap/stack sampling and missed
+heartbeat alert need an operator-supplied URL and hardware qualification.
+The diagnostic image installed on the remote problem unit must remain available
+for the next natural panic. Do not replace it just to test this unrelated feature.
+
 ## Current development: 3.1.8 (issue 64, 2026-12-07)
 
 4via6 packets for LAN hosts other than the gateway are forwarded again

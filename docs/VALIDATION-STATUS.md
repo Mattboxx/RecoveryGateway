@@ -1,5 +1,44 @@
 # Validation records
 
+## 3.1.9: heartbeat, confirmed device outages, upstream 0.1.44 review (2026-12-20)
+
+Source `97deea1` on `fix/monitor-confirm-outage` (3.1.9-dev.1 `6cd2624` plus
+fixes; ESP-IDF 6.1.1, MicroLink `bd1c37c`). BIN
+517929d86b69c0f8f6ac7eaddf7240920665e1500311273510bc75a9ed91c644, ELF
+ec762b93cfdee10be8b19bd4813e4c10ee39de5dd021bf13ee42040572dad398; hashes in
+ignored `build/development-3.1.9/97deea1/`; provenance PASS.
+
+- Device monitor: one failed 1 s TCP probe after a reachable result now only
+  marks the device suspect; the alert needs the next scheduled check to fail
+  too (owner reported sporadic false "no response" alerts for a UPS-backed
+  server). A refused connection reaches lwIP as `ECONNRESET` and was already
+  unknown, never an alert. `ops_core` and `gateway_operations` cover the
+  transitions; the old logic fails them.
+- MicroLink: relay region sweep no longer records the public IP (upstream
+  `6f3f5f5`); `netcheck_budget` checks it, the old code fails it.
+- `CONFIG_HTTPD_MAX_REQ_HDR_LEN` 1024 → 2048 (upstream `a3fece4`); scratch is
+  reallocated per request. See `docs/UPSTREAM-0.1.44-REVIEW.md`.
+- Offline `validate_all.py --build --browser`: 191/192, the one failure being
+  the old single-failure expectation in `gateway_operations`; updated and
+  rerun PASS with `ops_core` and `netcheck_budget`.
+- Board A via web OTA (manual upload, user path): `ota_1` running, state 2,
+  3.1.8 kept valid in `ota_0`. Tailnet connected (reg ok, 3 peers online).
+  After an undisturbed restart: internal RAM 43,923 B free, minimum 39,828 B
+  (same as 3.1.8). A login during the first ~70 s of boot showed a 29,608 B
+  minimum: a transient overlap with the startup TLS handshakes. Static
+  internal RAM +160 B versus 3.1.8. Heartbeat left disabled on board A; a
+  real provider ping and a missed-check alert remain untested on hardware.
+
+## 3.1.9-dev.1 external heartbeat
+
+Offline C core/API/scheduler tests, local/GitHub OTA regression tests, generated
+page variants, Chrome UI at 390/1440 pixels and ESP32-S3 build passed on
+`feat/heartbeat-20261213`. Full logs under ignored `build/heartbeat-319/`.
+The build reports 61,020 bytes static internal RAM and 2,798,651 bytes of app
+sections; these are linker figures, not runtime TLS heap measurements.
+Hardware/provider credential,
+missed-heartbeat alert and loaded routing performance validation remain pending.
+
 The active relay increment is generic UDP only: exact group/port preservation,
 no link-local forwarding or application-specific translation, lazy enabled-only
 PSRAM workspace, and versioned settings requiring review after migration.

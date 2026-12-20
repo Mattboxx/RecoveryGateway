@@ -75,7 +75,19 @@ configuration, peers and measurements. Open an image for the full view.
 
 [Browse the gallery](https://mattboxx.github.io/RecoveryGateway/screenshots/) for mobile, first boot, recovery, alerts, firewall and diagnostics.
 
-## What's new in Firmware 3.1.8
+## What's new in Firmware 3.1.9
+
+- **External availability heartbeat.** Optionally ping Healthchecks.io, an
+  Uptime Kuma push monitor or a compatible service over HTTPS at a chosen
+  interval, so you get an alert when the gateway stops checking in. Off by
+  default; see the [heartbeat setup guide](docs/HEARTBEAT.md).
+- **No more false device alerts.** Device monitoring alerts only after two
+  consecutive failed scheduled checks, so a single lost packet no longer
+  reports a device that never went offline.
+- **Correct first endpoint behind port-rewriting NATs** and **room for longer
+  browser request headers** (2048 bytes).
+
+### Also in 3.1.8
 
 - **4via6 reaches the whole LAN.** A Tailnet client could reach only the
   gateway's own address through 4via6; packets for other LAN hosts were
