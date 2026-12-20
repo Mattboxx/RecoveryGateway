@@ -115,8 +115,13 @@ CONFIG_LWIP_MAX_SOCKETS=31
 
 # A modern browser request plus the 64-byte ts_session cookie routinely
 # exceeds ESP-IDF's 512-byte default.  At 512 the server rejects otherwise
-# valid API POSTs with HTTP 431 before the save handler can run.
-CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
+# valid API POSTs with HTTP 431 before the save handler can run.  A Chrome
+# request is about 670-730 B and grows with other cookies the browser holds
+# for the same address (192.168.4.1 is a common router address), so 1024 B
+# left little room.  The header scratch buffer is reallocated to the actual
+# request size, so the higher cap costs no RAM for ordinary requests.
+# (Same limit as the upstream router after its issue #25.)
+CONFIG_HTTPD_MAX_REQ_HDR_LEN=2048
 # 2026-05-24 throughput-regression bisect: comparing the migration target
 # sdkconfig against the pre-migration OLD repo (which delivered the
 # expected 1 Mbps WG-tunnel throughput) showed the NEW config aggressively

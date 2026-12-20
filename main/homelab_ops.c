@@ -68,7 +68,10 @@ typedef struct {uint32_t magic,version;ops_settings_t settings;ops_device_t devi
 typedef enum {J_IDLE,J_PRECHECK,J_WAKE,J_WAIT,J_SERVICE,J_REACHABLE,J_TIMEOUT,J_UNKNOWN,J_CANCELLED,J_RESOURCE,J_LEASE_CLOSED} job_state_t;
 static const char *const states[]={"idle","precheck","sending-wol","waiting-for-host","checking-service","reachable","not-reachable","inconclusive","cancelled","resource-deferred","service-access-closed"};
 typedef struct {uint32_t seq;uint64_t uptime_ms;uint8_t state,index;} event_t;
-enum {MONITOR_UNOBSERVED, MONITOR_REACHABLE, MONITOR_DOWN};
+/* SUSPECT: one scheduled check failed after the device was reachable. A single
+ * 1 s TCP probe can miss on a lost SYN or a slow ARP answer, so the outage is
+ * only reported when the next scheduled check fails as well. */
+enum {MONITOR_UNOBSERVED, MONITOR_REACHABLE, MONITOR_DOWN, MONITOR_SUSPECT};
 typedef struct {uint8_t mac[6],state,monitor_state;uint16_t checks;uint32_t latency_ms;uint64_t observed_ms;} result_t;
 typedef struct {
     uint32_t id;int index;job_state_t state;bool wake,manual,cancel,host_seen,service_seen,packet_sent,probe_valid;
@@ -488,9 +491,10 @@ static void finish_locked(job_state_t state) {
     result_t *result = &results[job.index];
     uint8_t monitor = memcmp(result->mac, job.device.mac, sizeof result->mac) ?
                       MONITOR_UNOBSERVED : result->monitor_state;
-    bool outage = !job.manual && state == J_TIMEOUT && monitor == MONITOR_REACHABLE;
+    bool outage = !job.manual && state == J_TIMEOUT && monitor == MONITOR_SUSPECT;
     if (!job.manual && state == J_REACHABLE) monitor = MONITOR_REACHABLE;
-    if (!job.manual && state == J_TIMEOUT) monitor = MONITOR_DOWN;
+    if (!job.manual && state == J_TIMEOUT)
+        monitor = monitor == MONITOR_REACHABLE ? MONITOR_SUSPECT : MONITOR_DOWN;
     job.notify_result = job.destination || (job.profile.notify && (job.manual || outage));
     *result = (result_t){.state=state,.monitor_state=monitor,.checks=job.checks,
                          .latency_ms=result->latency_ms,.observed_ms=job.finished};
