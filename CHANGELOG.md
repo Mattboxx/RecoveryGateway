@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [3.1.9] - 2026-12-20
 
 ### Added
 
@@ -12,6 +12,19 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   monitors and compatible services. Configure a secret ping URL and interval in
   Automation → Notifications to receive external alerts for missed check-ins.
   Disabled by default, with certificate verification and bounded retries.
+
+### Fixed
+
+- Device monitoring sent false "no response" alerts for devices that never
+  went offline: a single missed one-second check was enough. An outage alert
+  now needs two consecutive failed scheduled checks; a device that answers
+  again on the next check raises no alert.
+- The first endpoint announced to peers after a start could carry the public
+  IP with the local port, which is wrong behind a NAT that rewrites ports.
+  The public endpoint now comes only from the tunnel socket's own STUN probe.
+- Browser requests with many cookies for the gateway's address could be
+  refused with "431 Header fields are too long". Request headers may now
+  total 2048 bytes; ordinary requests use no extra memory.
 
 ## [3.1.8] - 2026-12-07
 

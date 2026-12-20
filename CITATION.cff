@@ -9,8 +9,8 @@ abstract: >-
   optional MQTT, Home Assistant, ntfy and SNMP integration.
 authors:
   - alias: Mattboxx
-version: 3.1.8
-date-released: 2026-12-07
+version: 3.1.9
+date-released: 2026-12-20
 license: GPL-3.0-only
 repository-code: "https://github.com/Mattboxx/RecoveryGateway"
 url: "https://mattboxx.github.io/RecoveryGateway/"
