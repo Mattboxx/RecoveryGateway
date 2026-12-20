@@ -1,5 +1,16 @@
 # Maintainer continuation
 
+## Current development: 3.1.9 (2026-12-20)
+
+Heartbeat from 3.1.9-dev.1 plus confirmed device outages (two consecutive
+failed scheduled checks before a "no response" alert), the upstream 0.1.44
+netcheck fix (MicroLink `bd1c37c`, pushed fast-forward to `mattboxx`) and a
+2048 B HTTP header limit; review in `docs/UPSTREAM-0.1.44-REVIEW.md`.
+Records in VALIDATION-STATUS. Done 2026-12-20: PR 71 merged (3970318), v3.1.9
+released as Latest (9 assets, digests match), Pages live with the 3.1.9
+installer (hash matches the tested image). Pending on hardware: a real
+heartbeat provider check-in and a missed-check alert.
+
 ## Optional HTTPS heartbeat, 3.1.9-dev.1
 
 Branch `feat/heartbeat-20261213` starts at Main `001f3a1`, independently of the

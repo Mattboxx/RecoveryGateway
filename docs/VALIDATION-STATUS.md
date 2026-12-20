@@ -1,6 +1,6 @@
 # Validation records
 
-## 3.1.9: heartbeat, confirmed device outages, upstream 0.1.44 review (2026-12-20)
+## 3.1.9: heartbeat, confirmed device outages, upstream 0.1.44 review (2026-12-20, released as Latest: PR 71, merge 3970318)
 
 Source `97deea1` on `fix/monitor-confirm-outage` (3.1.9-dev.1 `6cd2624` plus
 fixes; ESP-IDF 6.1.1, MicroLink `bd1c37c`). BIN
