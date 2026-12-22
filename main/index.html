@@ -4321,6 +4321,16 @@
             <span class="form-hint" id="sys-wifi-ps-state" role="status">Loading WiFi policy…</span>
           </div>
           <div class="form-group" style="margin:.5rem 0;">
+            <label class="form-label" for="sys-flash-guard">Flash write protection</label>
+            <select class="input" id="sys-flash-guard" style="width:auto;" disabled>
+              <option value="auto">Automatic (recommended)</option>
+              <option value="on">Always on</option>
+              <option value="off">Off</option>
+            </select>
+            <span class="form-hint">Some boards with an XMC flash chip can crash while saving data or installing an update. The protection pauses the processor for a few milliseconds during each write. Automatic uses it on XMC chips only. Requires a restart.</span>
+            <span class="form-hint" id="sys-flash-guard-state" role="status">Loading…</span>
+          </div>
+          <div class="form-group" style="margin:.5rem 0;">
             <label class="form-label" for="sys-web-port">Web UI TCP port</label>
             <input class="input mono" type="number" id="sys-web-port" min="1" max="65535" style="width:9rem;" value="80">
             <span class="form-hint">Requires a restart. A TCP forwarding rule cannot use the same port.</span>
@@ -11290,6 +11300,12 @@
           document.getElementById('sys-tx-power').value      = txShown;
           document.getElementById('sys-web-port').value      = d.web_port || 80;
           updateTxPowerDbm(txShown);
+          var fg = document.getElementById('sys-flash-guard');
+          fg.disabled = typeof d.flash_guard !== 'string';
+          if (!fg.disabled) fg.value = d.flash_guard;
+          document.getElementById('sys-flash-guard-state').textContent = fg.disabled ? 'Not available'
+            : d.flash_guard_failed ? 'Now: could not start, not protected'
+            : 'Now: ' + (d.flash_guard_active ? 'active' : 'not active');
           var ps = document.getElementById('sys-wifi-ps');
           var psKnown = typeof d.wifi_power_save === 'boolean';
           if (psKnown) ps.checked = d.wifi_power_save;
@@ -11579,7 +11595,7 @@
 
     /* Device-card dirty-track + save — covers Friendly name, Timezone
      * and TX power since they share one Save button. */
-    ['sys-device-name', 'sys-tz', 'sys-tx-power', 'sys-web-port', 'sys-wifi-ps'].forEach(function (id) {
+    ['sys-device-name', 'sys-tz', 'sys-tx-power', 'sys-web-port', 'sys-wifi-ps', 'sys-flash-guard'].forEach(function (id) {
       document.getElementById(id).addEventListener(id === 'sys-wifi-ps' ? 'change' : 'input', function () {
         document.getElementById('sys-device-name-save').disabled = false;
         if (id === 'sys-tx-power') updateTxPowerDbm(this.value);
@@ -11958,6 +11974,7 @@
         if (typeof data.system.tx_power_nvs === 'number') sb.tx_power = data.system.tx_power_nvs;
         if (typeof data.system.web_port === 'number') sb.web_port = data.system.web_port;
         if (typeof data.system.wifi_power_save === 'boolean') sb.wifi_power_save = data.system.wifi_power_save;
+        if (typeof data.system.flash_guard === 'string') sb.flash_guard = data.system.flash_guard;
         if (Object.keys(sb).length) steps.push({ name: 'system', url: '/api/system', body: sb });
       }
       if (data.tailscale && data.tailscale.settings) {
@@ -12074,6 +12091,8 @@
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify({ device_name: name, tz: tz, tx_power: tx_power, web_port: web_port,
+                                 flash_guard: document.getElementById('sys-flash-guard').disabled ? undefined
+                                   : document.getElementById('sys-flash-guard').value,
                                  wifi_power_save: document.getElementById('sys-wifi-ps').checked })
       })
         .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })

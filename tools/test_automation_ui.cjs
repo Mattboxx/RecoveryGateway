@@ -293,6 +293,24 @@ async function main() {
     await wifi.page.locator('#sys-device-name-save').click();
     await wifi.page.waitForFunction(() => document.getElementById('sys-wifi-ps-state').textContent === 'Configured: ON · Runtime: ON');
     assert.equal(wifi.state.savedSystem.wifi_power_save, true);
+    // Older firmware reports no flash protection: the choice is off and never sent.
+    assert.equal(await wifi.page.locator('#sys-flash-guard').isDisabled(), true);
+    assert.equal('flash_guard' in wifi.state.savedSystem, false);
+    const guard = await fixture(browser, {page: 'system', systemBody: { web_auth_enabled: true, session_timeout_s: 0,
+      wifi_power_save: false, wifi_power_save_active: false, wifi_power_save_known: true,
+      flash_guard: 'auto', flash_guard_active: true }});
+    await guard.page.waitForFunction(() => !document.getElementById('sys-flash-guard').disabled);
+    assert.equal(await guard.page.locator('#sys-flash-guard').inputValue(), 'auto');
+    assert.equal(await guard.page.locator('#sys-flash-guard-state').textContent(), 'Now: active');
+    await guard.page.locator('#sys-flash-guard').selectOption('off');
+    await guard.page.locator('#sys-device-name-save').click();
+    await guard.page.waitForFunction(() => document.getElementById('sys-flash-guard').value === 'off'
+      && document.getElementById('sys-device-name-save').disabled);
+    assert.equal(guard.state.savedSystem.flash_guard, 'off');
+    guard.state.systemBody.flash_guard_active = false; guard.state.systemBody.flash_guard_failed = true;
+    await guard.page.locator('#sys-reload').click();
+    await guard.page.waitForFunction(() => /could not start/.test(document.getElementById('sys-flash-guard-state').textContent));
+    assert.deepEqual(guard.errors, []); await guard.context.close();
     wifi.state.systemFailures = 1;
     await wifi.page.locator('#sys-reload').click();
     await wifi.page.waitForFunction(() => document.getElementById('sys-wifi-ps-state').textContent.includes('unavailable'));

@@ -93,6 +93,7 @@
 #include "cli.h"
 #include "esp_ota_ops.h"
 #include "task_reaper.h"
+#include "flash_guard.h"
 #include "first_boot.h"
 #include "first_boot_core.h"
 #include "boot_timeline.h"
@@ -1211,6 +1212,7 @@ void app_main(void)
 
     /* A settings restore requested from the web UI is applied here, before
      * NVS is opened (one 4-byte flash read when none is pending). */
+    flash_guard_boot();
     esp_err_t ret = settings_snapshot_boot();
 
     /* Preserve NVS when restore, initialization or journal recovery fails.
@@ -1221,6 +1223,7 @@ void app_main(void)
         startup_settings_failed(ret);
         return;
     }
+    flash_guard_apply_saved();
     boot_timeline_mark(BOOT_TL_NVS);
     microlink_json_memory_init();
     remove_legacy_outbound_settings();

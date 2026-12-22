@@ -2,6 +2,7 @@
  * stack: ESP-IDF freezes caches and requires the current stack in internal RAM.
  * SPDX-License-Identifier: GPL-3.0-only */
 #include "ota_flash.h"
+#include "ota_image.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include "esp_attr.h"
@@ -71,11 +72,11 @@ static void flash_work(void *unused)
             s_job.result = s_job.partition ? ESP_OK : ESP_ERR_NOT_FOUND;
             break;
         case BEGIN:
-            s_job.result = esp_ota_begin(s_job.partition, s_job.size, &s_job.handle);
+            s_job.result = ota_image_begin(s_job.partition, s_job.size, &s_job.handle);
             s_job.completed = true;
             break;
         case WRITE:
-            s_job.result = esp_ota_write(s_job.handle, s_job.data, s_job.size);
+            s_job.result = ota_image_write(s_job.handle, s_job.data, s_job.size);
             break;
         case END:
             s_job.result = esp_ota_end(s_job.handle);

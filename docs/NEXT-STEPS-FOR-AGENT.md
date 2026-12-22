@@ -1,6 +1,14 @@
 # Maintainer continuation
 
-## Current development: 3.1.9 (2026-12-20)
+## Local candidate: 3.1.10 (2026-12-22, not published)
+
+Branch `fix/monitor-own-link`: router check before blaming a device, step-wise
+OTA erase (`main/ota_image.c`) and exclusive flash writes on XMC boards
+(`main/flash_guard.c`, ADR-038). Next: qualify on board A (AUTO off there, then
+ON with a deliberate crash to check the core dump), install on the remote XMC
+board and watch it for 2–3 weeks. Publishing needs the owner's word.
+
+## Released: 3.1.9 (2026-12-20)
 
 Heartbeat from 3.1.9-dev.1 plus confirmed device outages (two consecutive
 failed scheduled checks before a "no response" alert), the upstream 0.1.44

@@ -80,6 +80,10 @@ configuration, peers and measurements. Open an image for the full view.
 - **Device alerts no longer blame the wrong side.** When a scheduled device
   check fails, the gateway first checks that the router still answers. If its
   own link is stalled, the check is inconclusive and no alert is sent.
+- **Flash write protection.** Some boards with an XMC flash chip could crash
+  while saving data or installing an update. The new protection turns on by
+  itself on those boards and leaves the others unchanged; you can also choose
+  it by hand under System.
 
 ### Also in 3.1.9
 

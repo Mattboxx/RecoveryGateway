@@ -14,6 +14,13 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   inconclusive and raises no alert. If the router stays silent for four
   checks in a row, failed checks count again, so a router that ignores pings
   only delays an alert.
+- A board with an XMC flash chip could crash while it wrote to the flash,
+  above all during a firmware update. New setting System → Flash write
+  protection: *Automatic* (default) protects boards with an XMC chip and
+  changes nothing on the others; *Always on* and *Off* are manual choices.
+  Needs a restart. Updating a protected board takes a few seconds longer.
+- A firmware update erases the flash in small steps instead of all at once,
+  so the gateway keeps answering while it installs.
 
 ## [3.1.9] - 2026-12-20
 

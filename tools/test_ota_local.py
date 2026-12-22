@@ -49,8 +49,8 @@ static void note(const char *tag,const char *fmt,...) {(void)tag;(void)fmt;logs+
 static const char *esp_err_to_name(int e){(void)e;return "fixture error";}
 static const esp_partition_t *esp_ota_get_next_update_partition(void *p){(void)p;return fault==15?NULL:&partition;}
 static void settings_snapshot_before_update(int reason){assert(reason==SNAP_UPLOAD);snapshots++;}
-static int esp_ota_begin(const esp_partition_t *p,size_t n,esp_ota_handle_t *h){assert(p==&partition);begins++;begin_size=n;if(fault==10)return -1;*h=1;return 0;}
-static int esp_ota_write(esp_ota_handle_t h,const void *p,size_t n){assert(h==1&&p&&n);writes++;if(fault==7)return -1;written+=n;return 0;}
+static int ota_image_begin(const esp_partition_t *p,size_t n,esp_ota_handle_t *h){assert(p==&partition);begins++;begin_size=n;if(fault==10)return -1;*h=1;return 0;}
+static int ota_image_write(esp_ota_handle_t h,const void *p,size_t n){assert(h==1&&p&&n);writes++;if(fault==7)return -1;written+=n;return 0;}
 static int esp_ota_abort(esp_ota_handle_t h){assert(h==1);aborts++;return fault==8||fault==18?-1:0;}
 static int esp_ota_end(esp_ota_handle_t h){assert(h==1);ends++;return fault==9?-1:0;}
 static int esp_ota_set_boot_partition(const esp_partition_t *p){assert(p==&partition);boots++;return fault==11?-1:0;}
