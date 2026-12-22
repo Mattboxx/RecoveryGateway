@@ -1,6 +1,6 @@
 # Validation records
 
-## 3.1.10: flash write protection on XMC boards, router check before device alerts (2026-12-22)
+## 3.1.10: flash write protection on XMC boards, router check before device alerts (2026-12-22, released as Latest: PR 73, merge ca019db)
 
 Source `93444e0` on `fix/monitor-own-link` (ESP-IDF 6.1.1, MicroLink
 `bd1c37c`); later commits change tests and records only. BIN
