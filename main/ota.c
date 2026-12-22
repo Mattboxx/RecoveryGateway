@@ -4,6 +4,7 @@
 /* Local manual OTA upload. No release polling and no outbound HTTP. */
 #include "ota.h"
 #include "history.h"
+#include "ota_image.h"
 #include "settings_snapshot.h"
 
 #include <stdlib.h>
@@ -72,9 +73,9 @@ esp_err_t ota_upload_handler(httpd_req_t *req)
              req->content_len, target->label, (unsigned long)target->address);
 
     esp_ota_handle_t handle = 0;
-    /* The body size is known. Avoid erasing the unused tail of a large slot
-     * while the browser is blocked behind the socket's send window. */
-    esp_err_t err = esp_ota_begin(target, (size_t)req->content_len, &handle);
+    /* The body size is known: the unused tail of a large slot stays untouched,
+     * and the slot is erased step by step so the connection stays answered. */
+    esp_err_t err = ota_image_begin(target, (size_t)req->content_len, &handle);
     if (err != ESP_OK) {
         ota_writer_release();
         httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR,
@@ -126,7 +127,7 @@ esp_err_t ota_upload_handler(httpd_req_t *req)
         }
         idle_deadline = now + 30LL * 1000000;
         paused = false;
-        err = esp_ota_write(handle, buffer, received);
+        err = ota_image_write(handle, buffer, received);
         if (err != ESP_OK) {
             ESP_LOGE(TAG, "upload flash write failed after %d/%d bytes: %s",
                      req->content_len - remaining, req->content_len, esp_err_to_name(err));

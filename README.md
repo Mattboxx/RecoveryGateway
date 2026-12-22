@@ -75,7 +75,17 @@ configuration, peers and measurements. Open an image for the full view.
 
 [Browse the gallery](https://mattboxx.github.io/RecoveryGateway/screenshots/) for mobile, first boot, recovery, alerts, firewall and diagnostics.
 
-## What's new in Firmware 3.1.9
+## What's new in Firmware 3.1.10
+
+- **Device alerts no longer blame the wrong side.** When a scheduled device
+  check fails, the gateway first checks that the router still answers. If its
+  own link is stalled, the check is inconclusive and no alert is sent.
+- **Flash write protection.** Some boards with an XMC flash chip could crash
+  while saving data or installing an update. The new protection turns on by
+  itself on those boards and leaves the others unchanged; you can also choose
+  it by hand under System.
+
+### Also in 3.1.9
 
 - **External availability heartbeat.** Optionally ping Healthchecks.io, an
   Uptime Kuma push monitor or a compatible service over HTTPS at a chosen

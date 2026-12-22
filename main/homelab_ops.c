@@ -49,6 +49,7 @@
 #include "lwip/inet.h"
 #include "lwip/dns.h"
 #include "lwip/tcpip.h"
+#include "lwip/inet_chksum.h"
 #include "esp_wifi.h"
 #include "microlink.h"
 #include "ml_policy.h"
@@ -72,10 +73,15 @@ typedef struct {uint32_t seq;uint64_t uptime_ms;uint8_t state,index;} event_t;
  * 1 s TCP probe can miss on a lost SYN or a slow ARP answer, so the outage is
  * only reported when the next scheduled check fails as well. */
 enum {MONITOR_UNOBSERVED, MONITOR_REACHABLE, MONITOR_DOWN, MONITOR_SUSPECT};
-typedef struct {uint8_t mac[6],state,monitor_state;uint16_t checks;uint32_t latency_ms;uint64_t observed_ms;} result_t;
+/* A failed scheduled check says nothing about the device while this gateway's
+ * own link is stalled, so the router must answer first. A router that never
+ * answers cannot hide a real outage: after this many blind checks in a row
+ * the failures count again. */
+#define MONITOR_BLIND_LIMIT 4
+typedef struct {uint8_t mac[6],state,monitor_state;uint16_t checks;uint8_t blind;uint32_t latency_ms;uint64_t observed_ms;} result_t;
 typedef struct {
     uint32_t id;int index;job_state_t state;bool wake,manual,cancel,host_seen,service_seen,packet_sent,probe_valid;
-    bool wake_attempted, notify_result;
+    bool wake_attempted, notify_result, link_blind;
     uint8_t wake_datagrams;
     ops_recovery_origin_t origin;
     uint32_t destination;
@@ -434,6 +440,60 @@ static uint32_t probe_wait_budget(uint64_t now, uint64_t deadline)
     return deadline - now < 1000 ? (uint32_t)(deadline - now) : 1000;
 }
 
+static bool echo_reply_matches(const uint8_t *p, size_t len, uint16_t id, uint16_t seq)
+{
+    if (len < 20 || p[0] >> 4 != 4) return false;
+    size_t header = (size_t)(p[0] & 15) * 4;
+    if (header < 20 || len < header + 8) return false;
+    p += header;
+    return p[0] == 0 && p[1] == 0 && p[4] == (uint8_t)(id >> 8) && p[5] == (uint8_t)id &&
+           p[6] == (uint8_t)(seq >> 8) && p[7] == (uint8_t)seq;
+}
+
+static uint32_t probe_address; /* worker-owned: last probed IPv4, network order */
+
+/* Runs only after a failed scheduled check: two echo requests, 1 s each. */
+static bool own_link_answers(void)
+{
+    esp_netif_ip_info_t info = {0};
+    if (!uplink_address(uplink_local_netif(), &info)) return false;
+    /* No router, or the router is the device: nothing independent to ask. */
+    if (!info.gw.addr || info.gw.addr == probe_address) return true;
+    int fd = socket(AF_INET, SOCK_RAW, IPPROTO_ICMP);
+    if (fd < 0) return false;
+    static uint16_t sequence;
+    const uint16_t id = 0x5247;
+    struct sockaddr_in to = {.sin_family = AF_INET, .sin_addr.s_addr = info.gw.addr};
+    bool answered = false;
+    for (int attempt = 0; attempt < 2 && !answered; ++attempt) {
+        uint16_t seq = ++sequence;
+        uint8_t echo[16] = {8, 0, 0, 0, (uint8_t)(id >> 8), (uint8_t)id, (uint8_t)(seq >> 8), (uint8_t)seq};
+        uint16_t sum = inet_chksum(echo, sizeof echo);
+        memcpy(echo + 2, &sum, sizeof sum);
+        if (sendto(fd, echo, sizeof echo, 0, (struct sockaddr *)&to, sizeof to) != (int)sizeof echo) {
+            vTaskDelay(pdMS_TO_TICKS(200));
+            continue;
+        }
+        uint64_t until = now_ms() + 1000;
+        for (uint64_t now = now_ms(); now < until && !answered; now = now_ms()) {
+            fd_set readable;
+            FD_ZERO(&readable);
+            FD_SET(fd, &readable);
+            struct timeval wait = {.tv_usec = (long)(until - now) * 1000};
+            if (wait.tv_usec >= 1000000) wait = (struct timeval){.tv_sec = 1};
+            if (select(fd + 1, &readable, NULL, NULL, &wait) <= 0) break;
+            uint8_t packet[84];
+            struct sockaddr_in from = {0};
+            socklen_t size = sizeof from;
+            int got = recvfrom(fd, packet, sizeof packet, MSG_DONTWAIT, (struct sockaddr *)&from, &size);
+            answered = got > 0 && from.sin_addr.s_addr == info.gw.addr &&
+                       echo_reply_matches(packet, (size_t)got, id, seq);
+        }
+    }
+    close(fd);
+    return answered;
+}
+
 /* One TCP probe at a time. A pending DNS answer owns no recovery socket. */
 static int connect_probe(const job_t *local, uint16_t port, uint32_t *latency) {
     const ops_device_t *p = &local->profile;
@@ -451,6 +511,7 @@ static int connect_probe(const job_t *local, uint16_t port, uint32_t *latency) {
         }
     }
     uint32_t ip=ntohl(address.sin_addr.s_addr);
+    probe_address = address.sin_addr.s_addr;
     if(!ip || (ip>>24)==127 || (ip>>24)>=224 || (ip>>24)==0)return -1;
     if(p->reserved[0]==1){
         esp_netif_ip_info_t info={0};
@@ -487,8 +548,15 @@ static int connect_probe(const job_t *local, uint16_t port, uint32_t *latency) {
     return result;
 }
 static void finish_locked(job_state_t state) {
-    job.state=state;job.finished=now_ms();
     result_t *result = &results[job.index];
+    uint8_t blind = memcmp(result->mac, job.device.mac, sizeof result->mac) ? 0 : result->blind;
+    if (!job.manual && state == J_TIMEOUT && job.link_blind) {
+        if (blind < MONITOR_BLIND_LIMIT) {
+            ++blind;
+            state = J_UNKNOWN;
+        }
+    } else if (!job.manual && (state == J_TIMEOUT || state == J_REACHABLE)) blind = 0;
+    job.state=state;job.finished=now_ms();
     uint8_t monitor = memcmp(result->mac, job.device.mac, sizeof result->mac) ?
                       MONITOR_UNOBSERVED : result->monitor_state;
     bool outage = !job.manual && state == J_TIMEOUT && monitor == MONITOR_SUSPECT;
@@ -496,7 +564,7 @@ static void finish_locked(job_state_t state) {
     if (!job.manual && state == J_TIMEOUT)
         monitor = monitor == MONITOR_REACHABLE ? MONITOR_SUSPECT : MONITOR_DOWN;
     job.notify_result = job.destination || (job.profile.notify && (job.manual || outage));
-    *result = (result_t){.state=state,.monitor_state=monitor,.checks=job.checks,
+    *result = (result_t){.state=state,.monitor_state=monitor,.checks=job.checks,.blind=blind,
                          .latency_ms=result->latency_ms,.observed_ms=job.finished};
     memcpy(result->mac, job.device.mac, sizeof result->mac);
     event_locked(state,job.index);
@@ -648,7 +716,9 @@ static void worker(void *arg) {
         }
         uint32_t latency=0;int result=connect_probe(&local,local.state==J_SERVICE?local.profile.service_port:local.profile.host_port,&latency);
         if (result == OPS_PROBE_PENDING) continue;
+        bool blind = result == 0 && !local.manual && !own_link_answers();
         LOCK();
+        if (job.id == local.id) job.link_blind = blind;
         apply_probe_locked(&local,result,latency);
         UNLOCK();
         mqtt_integration_publish_now(); /* Queued flag; routing never waits for broker. */

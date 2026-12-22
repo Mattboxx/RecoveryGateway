@@ -128,11 +128,11 @@ static esp_err_t sdk_leave(void) { assert(atomic_fetch_sub(&active,1)==1); retur
 static const esp_partition_t *esp_ota_get_next_update_partition(const void *p) {
     assert(!p); sdk_enter(); sdk_leave(); return no_partition ? NULL : &partition;
 }
-static esp_err_t esp_ota_begin(const esp_partition_t *p, size_t size, esp_ota_handle_t *h) {
+static esp_err_t ota_image_begin(const esp_partition_t *p, size_t size, esp_ota_handle_t *h) {
     sdk_enter(); assert(p==&partition && size==128 && h); esp_err_t e=sdk_leave();
     if (!e || begin_error_with_handle) *h=42; return e;
 }
-static esp_err_t esp_ota_write(esp_ota_handle_t h, const void *data, size_t size) {
+static esp_err_t ota_image_write(esp_ota_handle_t h, const void *data, size_t size) {
     sdk_enter(); assert(h==42 && size==4 && !memcmp(data,"OTA!",4));
     atomic_fetch_add(&write_calls,1); atomic_store(&write_started,true);
     while (atomic_load(&hold_write)) sched_yield();
@@ -284,7 +284,7 @@ int main(void) {
 with tempfile.TemporaryDirectory(prefix='ota-flash-') as directory:
     path = Path(directory)
     (path / 'freertos').mkdir()
-    for name in ('esp_ota_ops.h', 'esp_http_server.h', 'esp_attr.h', 'esp_cpu.h', 'esp_memory_utils.h',
+    for name in ('ota_image.h', 'esp_ota_ops.h', 'esp_http_server.h', 'esp_attr.h', 'esp_cpu.h', 'esp_memory_utils.h',
                  'esp_system.h', 'freertos/FreeRTOS.h', 'freertos/task.h', 'freertos/semphr.h'):
         (path / name).write_text('#pragma once\n', encoding='utf-8')
     c = path / 'flash.c'

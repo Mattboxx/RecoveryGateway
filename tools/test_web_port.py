@@ -14,7 +14,9 @@ policy = (ROOT / 'main/web_port.c').read_text(encoding='utf-8')
 policy = '\n'.join(line for line in policy.splitlines() if not line.startswith('#include'))
 web = (ROOT / 'main/web_ui.c').read_text(encoding='utf-8')
 handler = 'static esp_err_t system_save_handler' + web.split('static esp_err_t system_save_handler', 1)[1].split('    /* Device-name update', 1)[0]
-handler += '''
+guard_save = '    /* Exclusive flash writes: applied' + web.split('    /* Exclusive flash writes: applied', 1)[1].split('    /* TX-power override', 1)[0]
+handler += guard_save + '''
+    (void)flash_guard_changed; (void)web_port_changed;
     (void)nvs_param_txn_end(recorded_error == ESP_OK);
     cJSON_Delete(root);
     req->status = recorded_error == ESP_OK ? 200 : 500;
@@ -39,11 +41,16 @@ typedef int esp_err_t;
 #define PORTMAP_PROTO_TCP 6
 #define TAILNET_FORWARD_PROTO_TCP 6
 #include "web_access.h"
+#include "flash_guard.h"
 uint8_t s_web_scope; uint32_t tailscale_tunnel_ip; bool ap_traffic_on;
 #define httpd_req_to_sockfd(r) ((void)(r), 3)
 static bool socket_addr(int fd, bool peer, web_addr_t *out) { (void)fd; (void)peer; *out = web_addr_v4(0x0101a8c0u); return true; }
 static uint32_t web_admin_ap_ip(void) { return 0; }
-static void nvs_save_u8(const char *key, uint8_t value) { (void)key; (void)value; }
+static int guard_saved = -1; static unsigned guard_writes;
+static void nvs_save_u8(const char *key, uint8_t value)
+{ if (!strcmp(key, FLASH_GUARD_NVS_KEY)) { guard_saved = value; guard_writes++; } }
+static esp_err_t nvs_param_get_u8(const char *key, uint8_t *value)
+{ assert(!strcmp(key, FLASH_GUARD_NVS_KEY)); if (guard_saved < 0) return ESP_FAIL; *value = (uint8_t)guard_saved; return ESP_OK; }
 #define ap_traffic_set(on) ((void)(on), 0)
 typedef int portMUX_TYPE;
 #define portMUX_INITIALIZER_UNLOCKED 0
@@ -102,6 +109,10 @@ static esp_err_t httpd_resp_sendstr(httpd_req_t *req, const char *text) {
     assert(req->status == 409 && text); return ESP_OK;
 }
 '''
+# The actual saved-mode reader and name table; the flash side has its own test.
+guard = (ROOT / 'main/flash_guard.c').read_text(encoding='utf-8').split('flash_guard_mode_t flash_guard_saved_mode(void)', 1)[1]
+guard_mode, guard_names = guard.split('bool flash_guard_active(void)', 1)
+fixture += 'flash_guard_mode_t flash_guard_saved_mode(void)' + guard_mode + guard_names.split('return s_failed; }', 1)[1]
 
 tests = r'''
 int main(void) {
@@ -131,7 +142,21 @@ int main(void) {
     request.body = "{\"web_port\":65535}";
     assert(system_save_handler(&request) == ESP_OK && request.status == 200 && configured == 65535);
     assert(web_ui_port_reserved(80) && web_ui_port_reserved(65535) && !web_ui_port_reserved(8080));
-    authenticated = false; before = writes;
+    /* Flash write protection: names only, saved when it changes, untouched when absent. */
+    assert(guard_saved == -1 && !guard_writes);
+    const char *bad_guard[] = {"1", "true", "null", "\"\"", "\"ON\"", "\"xmc\"", "[]"};
+    for (unsigned i = 0; i < sizeof bad_guard / sizeof bad_guard[0]; i++) {
+        snprintf(body, sizeof body, "{\"flash_guard\":%s}", bad_guard[i]); request.body = body;
+        assert(system_save_handler(&request) == ESP_FAIL && request.status == 400 && !guard_writes);
+    }
+    request.body = "{\"flash_guard\":\"auto\"}";
+    assert(system_save_handler(&request) == ESP_OK && !guard_writes);
+    request.body = "{\"flash_guard\":\"on\"}";
+    assert(system_save_handler(&request) == ESP_OK && guard_saved == FLASH_GUARD_ON && guard_writes == 1);
+    assert(system_save_handler(&request) == ESP_OK && guard_writes == 1);
+    request.body = "{\"flash_guard\":\"off\"}";
+    assert(system_save_handler(&request) == ESP_OK && guard_saved == FLASH_GUARD_OFF && guard_writes == 2);
+    request.body = "{\"web_port\":65535}"; authenticated = false; before = writes;
     assert(system_save_handler(&request) == ESP_FAIL && request.status == 401 && writes == before);
     authenticated = true; write_failed = true; request.body = "{\"web_port\":9090}";
     assert(system_save_handler(&request) == ESP_FAIL && request.status == 500 && configured == 65535);

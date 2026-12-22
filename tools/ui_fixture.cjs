@@ -60,7 +60,7 @@ const data = {
     max: 8, uplink_has_ipv4: true, uplink_ip: '192.168.1.50', tailscale_control_connected: true, observation: 'passive_snapshot' },
   '/api/system': { version: '0.1.38-Mattboxx-1.14-dev.6', build_date: 'Oct 22 2026', build_time: '18:00:00', idf_ver: 'v5.5.3',
     firmware_updates: { enabled: false, auto_install: false, beta_channel: false, install_hour: -1 }, device_name: 'RecoveryGateway', tz: 'CET-1CEST,M3.5.0,M10.5.0/3',
-    session_timeout_s: 0, session_remaining_s: 0, web_auth_enabled: true, web_password_set: true, web_port: 80, wifi_power_save: false, wifi_power_save_known: true,
+    session_timeout_s: 0, session_remaining_s: 0, web_auth_enabled: true, web_password_set: true, web_port: 80, wifi_power_save: false, wifi_power_save_known: true, flash_guard: 'auto', flash_guard_active: false,
     wifi_power_save_active: false, tx_power: 78, tx_power_nvs: 78, log_tail: 'I (1234) main: ready', reset_history: [{ wallclock: 1792000000, reason: 'Power on', who: 'boot', crash: '' }] },
   '/api/system/updates': { enabled: false, auto_install: false, beta_channel: false, install_hour: -1, busy: false, checked: false, update_available: false,
     status: 'Periodic checks disabled', latest_version: '', repository: 'Mattboxx/RecoveryGateway' },

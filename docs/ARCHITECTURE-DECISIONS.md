@@ -2,6 +2,30 @@
 
 Decisions are explicit, revisable with evidence and never remove approved scope.
 
+## ADR-038 — Exclusive flash writes on XMC boards (2026-12-22)
+
+Evidence: a remote board (XMC flash, JEDEC 0x204018) panicked spontaneously
+with execution errors on valid code and stopped in most uploads. Traces kept in
+RTC memory show both cores stopping within a few ms of each other during a
+plain page write, with no supply-voltage interrupt and no PSRAM ECC error.
+With code in PSRAM the SDK leaves the caches on while it programs the flash,
+so flash and PSRAM are used at once on the shared MSPI bus. Alternating the
+two modes on that board, same image and same day: 0 of 6 uploads completed
+with the caches on, 6 of 6 with both cores held. The owner's other board
+(Boya, 0x684018), same chip revision, never failed.
+
+Decision: `main/flash_guard.c` holds one flash mapping, which makes the SDK
+take its classic path (caches off, other core parked) for each write and
+erase. That path needs an internal stack, and several workers have PSRAM
+stacks, so every `esp_flash_write*`/`erase_region` is wrapped at link time and
+those callers use a small internal-stack helper task. AUTO (default) enables
+it for vendor 0x20 only; ON and OFF are manual. Off, there is no task, mapping
+or RAM cost. It starts before NVS opens and changes at boot only: a mapping
+that appears in the middle of a write would trip the SDK's stack assertion.
+
+Not known: why this flash fails, whether every XMC part does, and whether the
+spontaneous panics have the same cause. Only a long run can tell.
+
 ## ADR-037 — The uplink station waits 15 s for beacons (2026-11-16)
 
 Evidence (owner's board A, persisted event history 2026-11-13..16, 3.0.24 and

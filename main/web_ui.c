@@ -80,6 +80,7 @@
 #include "ota_remote.h"
 #include "ota_validation.h"
 #include "task_reaper.h"
+#include "flash_guard.h"
 #include <stdlib.h>
 #include <time.h>
 #include <sys/time.h>
@@ -4444,6 +4445,9 @@ static esp_err_t system_handler(httpd_req_t *req)
     bool wifi_ps_known = wifi_power_save_runtime(&wifi_ps_active);
     cJSON_AddBoolToObject(root, "wifi_power_save_known", wifi_ps_known);
     if (wifi_ps_known) cJSON_AddBoolToObject(root, "wifi_power_save_active", wifi_ps_active);
+    cJSON_AddStringToObject(root, "flash_guard", flash_guard_mode_name(flash_guard_saved_mode()));
+    cJSON_AddBoolToObject(root, "flash_guard_active", flash_guard_active());
+    if (flash_guard_failed()) cJSON_AddBoolToObject(root, "flash_guard_failed", true);
 
     /* TX-power override (0 = IDF default ≈ 20 dBm, 8..84 = custom in
      * 0.25 dBm steps). Reading via the live API gives whatever was
@@ -4590,6 +4594,13 @@ static esp_err_t system_save_handler(httpd_req_t *req)
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "wifi_power_save must be a boolean");
         return ESP_FAIL;
     }
+    const cJSON *fg_j = cJSON_GetObjectItem(root, "flash_guard");
+    flash_guard_mode_t flash_guard = FLASH_GUARD_AUTO;
+    if (fg_j && !(cJSON_IsString(fg_j) && flash_guard_mode_parse(fg_j->valuestring, &flash_guard))) {
+        cJSON_Delete(root);
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "flash_guard must be auto, on or off");
+        return ESP_FAIL;
+    }
     bool web_port_changed = false;
     const cJSON *wp = cJSON_GetObjectItem(root, "web_port");
     /* Validate range before converting: large JSON numbers must never
@@ -4690,6 +4701,10 @@ static esp_err_t system_save_handler(httpd_req_t *req)
         nvs_save_u8("web_auth_en", cJSON_IsTrue(wa) ? 1 : 0);
     }
 
+    /* Exclusive flash writes: applied at the next boot only. */
+    bool flash_guard_changed = fg_j && flash_guard != flash_guard_saved_mode();
+    if (flash_guard_changed) nvs_save_u8(FLASH_GUARD_NVS_KEY, (uint8_t)flash_guard);
+
     /* TX-power override — clamp + persist + apply live. 0 disables the
      * override; the driver has no "back to default" call, so the default
      * returns at the next boot and the response asks for that reboot when
@@ -4719,7 +4734,7 @@ static esp_err_t system_save_handler(httpd_req_t *req)
     }
 
     if (save_txn_end()) {
-        if (tz_changed || tx_default_restart) s_config_restart_pending = true;
+        if (tz_changed || tx_default_restart || flash_guard_changed) s_config_restart_pending = true;
         if (cJSON_IsString(tz_j)) {
             setenv("TZ", tz_j->valuestring[0] ? tz_j->valuestring : "UTC0", 1);
             tzset();
@@ -4733,7 +4748,7 @@ static esp_err_t system_save_handler(httpd_req_t *req)
         if (traffic_j && cJSON_IsTrue(traffic_j) != ap_traffic_on) (void)ap_traffic_set(cJSON_IsTrue(traffic_j));
         if (tx_power >= 8) esp_wifi_set_max_tx_power((int8_t)tx_power);
     } else {
-        tz_changed = web_port_changed = tx_default_restart = false;
+        tz_changed = web_port_changed = tx_default_restart = flash_guard_changed = false;
         if (ps_applied) (void)wifi_power_save_init();   /* back to the stored mode */
     }
     cJSON_Delete(root);
@@ -4741,7 +4756,7 @@ static esp_err_t system_save_handler(httpd_req_t *req)
      * twin block in tailscale_save_handler. */
     cJSON *resp = cJSON_CreateObject();
     nvs_save_errors_attach(resp);
-    if (tz_changed || web_port_changed || tx_default_restart)
+    if (tz_changed || web_port_changed || tx_default_restart || flash_guard_changed)
         cJSON_AddBoolToObject(resp, "restart_required", true);
     char *body = cJSON_PrintUnformatted(resp);
     cJSON_Delete(resp);
@@ -5256,6 +5271,7 @@ static esp_err_t system_diag_handler(httpd_req_t *req)
         if (esp_flash_read_id(NULL, &flash_id) == ESP_OK) {
             cJSON_AddNumberToObject(c, "flash_jedec_id", flash_id);
         }
+        cJSON_AddBoolToObject(c, "flash_guard_active", flash_guard_active());
 
         size_t psram_total = esp_psram_get_size();
         cJSON_AddNumberToObject(c, "psram_total", psram_total);

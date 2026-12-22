@@ -128,6 +128,8 @@ idf_component_register(SRCS "main.c" "heartbeat.c" ${_tsr_optional}
                             "ota.c"
                             "ota_remote.c"
                             "ota_flash.c"
+                            "ota_image.c"
+                            "flash_guard.c"
                             "first_boot.c"
                             "first_boot_core.c"
                             "lan_name.c"
@@ -185,6 +187,13 @@ target_link_libraries(${COMPONENT_LIB} INTERFACE
 target_link_libraries(${COMPONENT_LIB} INTERFACE
     "-Wl,--wrap=tcp_input"
     "-Wl,--undefined=__wrap_tcp_input")
+
+# Every flash write and erase passes through main/flash_guard.c.
+target_link_libraries(${COMPONENT_LIB} INTERFACE
+    "-Wl,--wrap=esp_flash_write"
+    "-Wl,--wrap=esp_flash_write_encrypted"
+    "-Wl,--wrap=esp_flash_erase_region"
+    "-Wl,--undefined=__wrap_esp_flash_write")
 
 # Phase 1.9l: wrap ip4_route_src_hook to add CGNAT-→-WG routing and
 # the exit-node LAN-bypass + self-traffic fallback on top of the
