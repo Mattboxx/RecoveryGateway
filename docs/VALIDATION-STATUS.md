@@ -1,5 +1,32 @@
 # Validation records
 
+## 3.1.10: flash write protection on XMC boards, router check before device alerts (2026-12-22)
+
+Source `93444e0` on `fix/monitor-own-link` (ESP-IDF 6.1.1, MicroLink
+`bd1c37c`); later commits change tests and records only. BIN
+a2d72048953579a79d3a92a3f187760f8ecf211d74f9693559526a0b835c064c, ELF
+4ae937c14b75830f9f245ec29aab3c77fa77ed77e3f05aae76eced4c49c73de4; hashes in
+ignored `build/development-3.1.10/93444e0/`; provenance PASS.
+
+- Cause (ADR-038), owner's remote board with an XMC flash: with one image that
+  alternated the two write modes, 0 of 6 uploads completed the SDK's normal
+  way and 6 of 6 with the caches off and the other core parked.
+- Remote board on 3.1.10: AUTO active by itself; after the install, 6 of 6
+  further uploads completed without a crash. Internal RAM about 44 KB free
+  with the protection active.
+- Board A (Boya): AUTO inactive, upload 35.9 s, boot confirmed (state 2),
+  internal RAM about 45 KB free, boot minimum 29.6 KB as in earlier builds
+  when the page is polled during start. With a local test image that forces the
+  protection: 40 erase/write/verify cycles from a PSRAM stack without error,
+  helper stack 1,876 B free, upload 43.2 s, about 4–5 KB less internal RAM,
+  and a deliberate abort left a valid, decodable core dump.
+- Device monitor: router check before an outage alert (`ops_core`).
+- Offline `validate_all.py --browser`: 191 of 191 passed. The first run failed
+  `web_port` and `boot_timeline`, whose fixtures did not know the new setting;
+  both now cover it. Host sanitizers not run here (no Linux host).
+- Not proven: that the spontaneous panics of the remote board have the same
+  cause. It stays under observation for 2–3 weeks from 2026-12-22.
+
 ## 3.1.9: heartbeat, confirmed device outages, upstream 0.1.44 review (2026-12-20, released as Latest: PR 71, merge 3970318)
 
 Source `97deea1` on `fix/monitor-confirm-outage` (3.1.9-dev.1 `6cd2624` plus
