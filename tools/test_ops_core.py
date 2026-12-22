@@ -190,6 +190,26 @@ int main(void){
     job.profile.notify=true;job.manual=true;MON(1);MON(0);assert(job.state==J_WAIT && results[0].monitor_state==MONITOR_DOWN);
     job.manual=false;memset(results,0,sizeof results);MON(1);job.device.mac[0]=1;MON(0);
     assert(results[0].monitor_state==MONITOR_DOWN && !job.notify_result);          /* replaced device starts unobserved */
+    /* A check that fails while the router does not answer either is no evidence. */
+    #define BLIND(r) do{job.id++;job.state=J_PRECHECK;job.notify_result=false;job.link_blind=true;local=job;apply_probe_locked(&local,(r),10);job.link_blind=false;}while(0)
+    job.device.mac[0]=0;memset(results,0,sizeof results);job.profile.notify=true;job.manual=false;
+    MON(1);BLIND(0);BLIND(0);
+    assert(job.state==J_UNKNOWN && results[0].monitor_state==MONITOR_REACHABLE && results[0].blind==2 && !job.notify_result);
+    MON(1);assert(!results[0].blind);                                    /* link back: silent, counter cleared */
+    MON(0);BLIND(0);assert(results[0].monitor_state==MONITOR_SUSPECT && !job.notify_result);
+    MON(0);assert(results[0].monitor_state==MONITOR_DOWN && job.notify_result && !results[0].blind);
+    /* A router that never answers delays the alert, but cannot suppress it. */
+    MON(1);for(unsigned i=0;i<MONITOR_BLIND_LIMIT;i++){BLIND(0);assert(job.state==J_UNKNOWN && !job.notify_result);}
+    BLIND(0);assert(job.state==J_TIMEOUT && results[0].monitor_state==MONITOR_SUSPECT && !job.notify_result);
+    BLIND(0);assert(results[0].monitor_state==MONITOR_DOWN && job.notify_result);
+    BLIND(0);assert(results[0].monitor_state==MONITOR_DOWN && !job.notify_result);
+    job.device.mac[0]=9;BLIND(0);assert(results[0].blind==1);            /* another device starts from zero */
+    uint8_t reply[28]={0x45};reply[24]=0x52;reply[25]=0x47;reply[26]=1;reply[27]=2;
+    assert(echo_reply_matches(reply,28,0x5247,0x0102));
+    assert(!echo_reply_matches(reply,27,0x5247,0x0102) && !echo_reply_matches(reply,0,0x5247,0x0102));
+    assert(!echo_reply_matches(reply,28,0x5247,0x0103) && !echo_reply_matches(reply,28,0x5248,0x0102));
+    reply[20]=8;assert(!echo_reply_matches(reply,28,0x5247,0x0102));reply[20]=0;
+    reply[0]=0x4f;assert(!echo_reply_matches(reply,28,0x5247,0x0102));reply[0]=0x41;assert(!echo_reply_matches(reply,28,0x5247,0x0102));
     puts("PASS: actual ops settings/profile bounds, NVS failures/commit, bounded event ring, recovery result and confirmed-outage monitor transitions (synthetic only)");
 }
 '''
@@ -199,8 +219,78 @@ with tempfile.TemporaryDirectory(prefix='ops-core-') as directory:
     program.write_text(fixture+woltype+types+globals+adapters+''.join(function(n) for n in (
         'static uint32_t checksum(', 'static bool valid_settings(', 'static bool valid_profile(',
         'static void event_locked(', 'static esp_err_t store_registry(', 'static esp_err_t save_locked(', 'void homelab_ops_service_closed(', 'static bool guard_allows(', 'bool homelab_ops_admit(', 'bool homelab_ops_guard_deferring(', 'static uint8_t recovery_bit(', 'static uint8_t recovery_mask_locked(', 'static bool recovery_allowed_locked(', 'static bool job_allowed_locked(', 'bool homelab_ops_recovery_allowed(', 'esp_err_t homelab_ops_stage_recovery(', 'void homelab_ops_publish_recovery(', 'static void finish_locked(', 'static void apply_probe_locked('))
-        + source[source.index('enum {PROBE_DNS_IDLE'):source.index('/* One TCP probe at a time.')] + body,encoding='utf-8')
+        + source[source.index('enum {PROBE_DNS_IDLE'):source.index('static uint32_t probe_address;')] + body,encoding='utf-8')
     flags=['-std=c11','-Wall','-Wextra','-Werror','-Wno-unused-variable','-Wno-misleading-indentation','-g','-I',str(ROOT/'main')]
     if os.environ.get('OPS_SANITIZE')=='1':flags+=['-fsanitize=address,undefined','-fno-omit-frame-pointer']
+    subprocess.run(['gcc',*flags,str(program),'-o',str(binary)],check=True)
+    subprocess.run([str(binary)],check=True,timeout=20)
+
+# The real own_link_answers() against synthetic sockets and time.
+link_fixture=r"""
+#include <assert.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+typedef struct {struct {uint32_t addr;} ip,netmask,gw;} esp_netif_ip_info_t;
+typedef unsigned socklen_t_;
+#define socklen_t socklen_t_
+struct in_addr_ {uint32_t s_addr;};
+struct sockaddr {int unused;};
+struct sockaddr_in {int sin_family;struct in_addr_ sin_addr;};
+struct tv_ {long tv_sec,tv_usec;};
+#define timeval tv_
+typedef int fd_set_;
+#define fd_set fd_set_
+#define FD_ZERO(p) (*(p)=0)
+#define FD_SET(f,p) (*(p)|=1<<(f))
+#define AF_INET 2
+#define SOCK_RAW 3
+#define IPPROTO_ICMP 1
+#define MSG_DONTWAIT 8
+#define pdMS_TO_TICKS(x) (x)
+static uint64_t clock_ms=5000;
+static bool link_up=true,no_socket,send_fails;
+static uint32_t gateway=0x0101a8c0u,reply_from=0x0101a8c0u;
+static int answer_attempt,noise,sends,opens,closes;
+static uint8_t last[16];
+static uint64_t now_ms(void){return clock_ms;}
+static void vTaskDelay(unsigned t){clock_ms+=t;}
+static void *uplink_local_netif(void){return (void*)1;}
+static bool uplink_address(void *n,esp_netif_ip_info_t *i){(void)n;i->gw.addr=gateway;return link_up;}
+static uint16_t inet_chksum(const void *p,uint16_t n){const uint8_t *b=p;uint32_t a=0;for(unsigned i=0;i<n;i+=2)a+=b[i]|(uint32_t)b[i+1]<<8;while(a>>16)a=(a&0xffff)+(a>>16);return (uint16_t)~a;}
+static int socket(int a,int b,int c){assert(a==AF_INET&&b==SOCK_RAW&&c==IPPROTO_ICMP);if(no_socket)return -1;opens++;return 3;}
+static int close(int f){assert(f==3);closes++;return 0;}
+static int sendto(int f,const void *p,size_t n,int g,const struct sockaddr *a,socklen_t l){
+    (void)f;(void)g;(void)l;sends++;if(send_fails)return -1;
+    assert(((const struct sockaddr_in*)a)->sin_addr.s_addr==gateway&&n==16);
+    memcpy(last,p,n);assert(last[0]==8&&inet_chksum(last,16)==0);return (int)n;}
+static int select(int n,fd_set *r,void *w,void *e,struct timeval *t){
+    (void)n;(void)r;(void)w;(void)e;uint64_t ms=(uint64_t)t->tv_sec*1000+(uint64_t)t->tv_usec/1000;assert(ms>0&&ms<=1000&&t->tv_usec<1000000);
+    if(noise||(answer_attempt&&sends>=answer_attempt)){clock_ms+=2;return 1;}
+    clock_ms+=ms;return 0;}
+static int recvfrom(int f,void *p,size_t n,int g,struct sockaddr *a,socklen_t *l){
+    (void)f;(void)g;(void)l;assert(n>=36);uint8_t *b=p;memset(b,0,36);b[0]=0x45;memcpy(b+20,last,16);b[20]=0;
+    ((struct sockaddr_in*)a)->sin_addr.s_addr=reply_from;if(noise){noise--;b[27]^=1;}return 36;}
+"""
+link_body=r"""
+static bool run(void){sends=0;uint64_t t=clock_ms;bool ok=own_link_answers();assert(clock_ms-t<=2010&&opens==closes);return ok;}
+int main(void){
+    answer_attempt=1;assert(run()&&sends==1);
+    answer_attempt=2;assert(run()&&sends==2);              /* one lost echo is retried */
+    answer_attempt=0;assert(!run()&&sends==2);             /* silent router */
+    answer_attempt=1;noise=3;assert(run()&&!noise);        /* foreign echo replies are skipped */
+    reply_from=0x0201a8c0u;assert(!run());reply_from=gateway; /* another host is not the router */
+    send_fails=true;assert(!run());send_fails=false;
+    no_socket=true;assert(!run()&&!sends);no_socket=false;
+    link_up=false;assert(!run()&&!sends);link_up=true;
+    probe_address=gateway;answer_attempt=0;assert(run()&&!sends);probe_address=0; /* monitoring the router itself */
+    gateway=0;assert(run()&&!sends);
+    puts("PASS: own-link check asks the router, retries once, ignores foreign replies, stays under 2 s");
+}
+"""
+with tempfile.TemporaryDirectory(prefix='ops-link-') as directory:
+    path=Path(directory);program=path/'test.c';binary=path/('test.exe' if os.name=='nt' else 'test')
+    program.write_text(link_fixture+source[source.index('static bool echo_reply_matches('):source.index('/* One TCP probe at a time.')]+link_body,encoding='utf-8')
     subprocess.run(['gcc',*flags,str(program),'-o',str(binary)],check=True)
     subprocess.run([str(binary)],check=True,timeout=20)

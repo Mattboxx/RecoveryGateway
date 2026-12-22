@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.1.10] - 2026-12-22
+
+### Fixed
+
+- Device monitoring still blamed a device when the gateway's own Wi-Fi link
+  stalled for a minute or more. When a scheduled check fails, the gateway now
+  asks the router first: if the router does not answer either, the check is
+  inconclusive and raises no alert. If the router stays silent for four
+  checks in a row, failed checks count again, so a router that ignores pings
+  only delays an alert.
+
 ## [3.1.9] - 2026-12-20
 
 ### Added
