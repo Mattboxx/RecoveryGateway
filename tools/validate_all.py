@@ -38,6 +38,7 @@ DRIVERS+=['socket_origin','reliability_audit','first_boot_reboot','lan_name','la
 DRIVERS+=['ota_flash']
 DRIVERS+=['sdlog_download']
 DRIVERS+=['ota_local']
+DRIVERS+=['ota_image','flash_guard']
 DRIVERS+=['notify_delivery']
 DRIVERS+=['notify_ui']
 DRIVERS+=['notify_api']
