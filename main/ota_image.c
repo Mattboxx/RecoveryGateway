@@ -1,10 +1,10 @@
 /* Firmware image writer that erases its slot step by step.
  *
- * Erasing a whole image at once keeps the flash busy for about 11 seconds. A
- * gateway reached through its own tunnel stops answering for that long, while
- * Windows drops a connection whose data stays unacknowledged for 19 seconds and
- * sends its last retransmission after 9: the upload was lost before the first
- * write. One 64 KiB block takes a fraction of a second, and the total is the same.
+ * Erasing a whole image at once takes about 11 seconds, during which the
+ * upload is not read. Windows drops a connection whose data stays
+ * unacknowledged for 19 seconds, so a slow link had little margin left, and
+ * exclusive flash writes (flash_guard.h) would hold the cores for most of that
+ * time. One 64 KiB block takes a fraction of a second; the total is the same.
  * SPDX-License-Identifier: GPL-3.0-only */
 #include "ota_image.h"
 

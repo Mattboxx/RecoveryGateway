@@ -19,8 +19,8 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   protection: *Automatic* (default) protects boards with an XMC chip and
   changes nothing on the others; *Always on* and *Off* are manual choices.
   Needs a restart. Updating a protected board takes a few seconds longer.
-- A firmware update erases the flash in small steps instead of all at once,
-  so the gateway keeps answering while it installs.
+- A firmware update erases the flash in small steps while it installs, instead
+  of holding the upload for about 11 seconds at the start.
 
 ## [3.1.9] - 2026-12-20
 
