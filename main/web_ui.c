@@ -5271,6 +5271,7 @@ static esp_err_t system_diag_handler(httpd_req_t *req)
         if (esp_flash_read_id(NULL, &flash_id) == ESP_OK) {
             cJSON_AddNumberToObject(c, "flash_jedec_id", flash_id);
         }
+        cJSON_AddBoolToObject(c, "flash_guard_active", flash_guard_active());
 
         size_t psram_total = esp_psram_get_size();
         cJSON_AddNumberToObject(c, "psram_total", psram_total);

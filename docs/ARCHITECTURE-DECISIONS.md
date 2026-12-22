@@ -10,8 +10,8 @@ RTC memory show both cores stopping within a few ms of each other during a
 plain page write, with no supply-voltage interrupt and no PSRAM ECC error.
 With code in PSRAM the SDK leaves the caches on while it programs the flash,
 so flash and PSRAM are used at once on the shared MSPI bus. Alternating the
-two modes on that board, same image and same day: 0 of 5 uploads completed
-with the caches on, 5 of 5 with both cores held. The owner's other board
+two modes on that board, same image and same day: 0 of 6 uploads completed
+with the caches on, 6 of 6 with both cores held. The owner's other board
 (Boya, 0x684018), same chip revision, never failed.
 
 Decision: `main/flash_guard.c` holds one flash mapping, which makes the SDK
