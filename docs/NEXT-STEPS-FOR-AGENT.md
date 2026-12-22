@@ -5,7 +5,9 @@
 Branch `fix/monitor-own-link`: router check before blaming a device, step-wise
 OTA erase (`main/ota_image.c`) and exclusive flash writes on XMC boards
 (`main/flash_guard.c`, ADR-038). Qualified on board A and on the remote XMC
-board; records in VALIDATION-STATUS. Next: watch the remote board for 2–3
+board; records in VALIDATION-STATUS. Done 2026-12-22: PR 73 merged (ca019db),
+v3.1.10 released as Latest (9 assets, digests match), Pages live with the
+3.1.10 installer (hash matches the tested image). Next: watch the remote board for 2–3
 weeks. A panic there with the protection active means a second cause: keep the
 dump and the matching ELF.
 
