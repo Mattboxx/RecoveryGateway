@@ -4355,6 +4355,21 @@
         </div>
       </div>
 
+      <!-- ===== Status screen ===== -->
+      <div class="card mb-4" id="lcd-card" data-advanced>
+        <div class="card-header"><div class="card-header-left"><span class="card-title">Status screen</span></div></div>
+        <div class="card-body">
+          <label class="feature-switch"><input type="checkbox" id="lcd-enabled"><span class="feature-switch-track" aria-hidden="true"></span><span>Show status on an ST7735 160x80 LCD</span></label>
+          <p class="form-hint">Shows addresses, traffic and watched device names to anyone near the board. Requires a restart.</p>
+          <label class="form-hint"><input type="checkbox" id="lcd-flip"> Rotate 180°</label>
+          <div class="form-group"><label class="form-label" for="lcd-timeout">Turn off after (minutes)</label><input class="input" type="number" id="lcd-timeout" min="0" max="1440"><span class="form-hint">0 = always on. BOOT wakes the screen and shows the next one.</span></div>
+          <div class="form-group"><label class="form-label" for="lcd-pins">GPIOs: clock, data, CS, DC, reset, backlight</label><input class="input mono" id="lcd-pins"><span class="form-hint">The defaults fit the Pocket-Dongle-S3 0.96.</span></div>
+          <label class="form-hint"><input type="checkbox" id="lcd-low"> Inverted backlight (only if the screen stays dark)</label>
+          <p class="form-hint" id="lcd-status" role="status"></p>
+          <button class="btn btn-primary btn-md" id="lcd-save" type="button" disabled>Save</button>
+        </div>
+      </div>
+
       <!-- ===== Configuration profile ===== -->
       <div class="card" id="profile-card">
         <div class="card-header"><div class="card-header-left"><span class="card-title">Configuration profile</span></div></div>
@@ -6393,7 +6408,7 @@
       if (page === 'firewall') loadFirewall();
       if (page === 'automation') { loadWol(); loadMqtt(); loadNtfy(); ntUi.load(); heartbeatUi.load(); }
       if (page === 'operations') { loadWol(); loadOperations(); }
-      if (page === 'system') { loadSystem(); loadProfiles(); loadMigration(); histUi.loadSnapshots(); }
+      if (page === 'system') { loadSystem(); lcdUi.load(); loadProfiles(); loadMigration(); histUi.loadSnapshots(); }
       if (page === 'tools') { loadDiag(); loadPrecrashLog(); histUi.loadEvents(); loadOperations(); }
     }
 
@@ -7908,6 +7923,28 @@
         });
       };
       return {load: load};
+    }());
+
+    var lcdUi = (function () {
+      function el(name) { return document.getElementById('lcd-' + name); }
+      function request(options) {
+        el('save').disabled = true;
+        return apiFetch('/api/status-display', options).then(function (r) {
+          return r.ok ? r.json() : r.text().then(function (text) { throw new Error(text || 'HTTP ' + r.status); });
+        }).then(function (d) {
+          el('enabled').checked = d.enabled; el('flip').checked = d.flip; el('low').checked = d.backlight_low;
+          el('timeout').value = d.timeout_min; el('pins').value = d.pins.join(', ');
+          el('status').textContent = d.status + (d.restart_required ? ' · Restart to apply' : '');
+          el('save').disabled = false;
+          if (d.restart_required) setPendingReboot(true); else if (options.method) fetchStatus();
+        }).catch(function (e) { el('status').textContent = e.message; el('save').disabled = !options.method; });
+      }
+      el('save').onclick = function () {
+        request({method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({
+          enabled: el('enabled').checked, flip: el('flip').checked, backlight_low: el('low').checked,
+          timeout_min: Number(el('timeout').value), pins: el('pins').value.split(',').map(function (p) { return p.trim() ? Number(p) : null; })})});
+      };
+      return {load: function () { return request({cache: 'no-store'}); }};
     }());
 
     var ddnsUi = (function () {

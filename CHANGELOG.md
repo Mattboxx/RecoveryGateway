@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Optional status screen for boards with a 0.96" 160x80 ST7735 LCD (System →
+  General → Status screen). BOOT steps through addresses and advertised routes,
+  a traffic graph, tailnet devices, gateway health and saved TCP checks. Off by
+  default, with configurable GPIOs, rotation and screen timeout; the default
+  GPIOs fit the Pocket-Dongle-S3 0.96. Limited hardware check. See `docs/STATUS-DISPLAY.md`.
+
 ## [3.1.10] - 2026-12-22
 
 ### Fixed

@@ -12,6 +12,7 @@ quad flash**. One image serves every supported board: it uses the first
 | ESP32-S3-DevKitC-1 **N8R8**, ESP32-S3-WROOM-1/1U-N8R8 | 8 MB quad · 8 MB octal | Supported, same layout; not yet tested on 3.x |
 | Freenove ESP32-S3-WROOM N8R8 / N16R8 | 8–16 MB · 8 MB octal | Supported; community-confirmed on earlier firmware |
 | Seeed XIAO ESP32S3 (8 MB flash, 8 MB PSRAM) | 8 MB · 8 MB octal | Supported; community-confirmed on earlier firmware (AP, direct and DERP data plane) |
+| Pocket-Dongle-S3 0.96 (USB stick with LCD) | 16 MB · 8 MB octal | Wi-Fi uplink, tailnet connection and the optional [status screen](STATUS-DISPLAY.md) checked on one board; subnet routing not tested |
 
 The module marking tells you the variant: `N` = flash in MB, `R` = PSRAM in
 MB. You need `N8` or more and `R8`.
@@ -50,6 +51,7 @@ to you. As an Amazon Associate I earn from qualifying purchases.* Any supported 
 | Ethernet | Optional W5500 SPI module, driver in the standard image, off until configured; not validated on real hardware: [ETHERNET.md](ETHERNET.md). |
 | Cellular | Optional 4G USB stick or modem with a SIM, off until configured. Tested: TCL LinkKey IK41 4G USB stick; UART modems not yet tested: [CELLULAR.md](CELLULAR.md). |
 | microSD | Optional log recorder on GPIO38/39/40 (SDMMC 1-bit); those pins are reserved. |
+| Status screen | Optional 0.96" 160x80 ST7735 LCD on SPI, off until enabled: [STATUS-DISPLAY.md](STATUS-DISPLAY.md). |
 | Power | Independent, reliable supply; no power-consumption measurement is claimed. |
 
 ## Before buying or flashing

@@ -38,3 +38,13 @@ esp_err_t saved_tcp_set(const saved_tcp_target_t targets[SAVED_TCP_MAX]);
 esp_err_t saved_tcp_request(const char *name, ops_recovery_origin_t origin);
 esp_err_t saved_tcp_remote_request(const char *name, ops_recovery_origin_t origin, uint32_t destination);
 void saved_tcp_summary(char *out, size_t capacity);
+enum {SAVED_TCP_UNCHECKED, SAVED_TCP_UP, SAVED_TCP_DOWN, SAVED_TCP_UNCLEAR};
+typedef struct {
+    char name[21];
+    uint8_t state;
+    uint16_t interval_s;
+    uint32_t latency_ms, age_s;     /* of the last result */
+} saved_tcp_result_t;
+/* Configured checks and their last results; returns the count. Never loads
+ * settings (0 until they are loaded), so a task with a PSRAM stack may call it. */
+unsigned saved_tcp_results(saved_tcp_result_t out[SAVED_TCP_MAX]);

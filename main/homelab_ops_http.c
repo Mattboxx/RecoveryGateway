@@ -4,6 +4,7 @@
 /* Authenticated operational APIs. No arbitrary URL, shell or power controls. */
 #include "homelab_ops.h"
 #include "heartbeat.h"
+#include "status_display.h"
 #include "service_lease.h"
 #include "health_monitor.h"
 #include "json_guard.h"
@@ -312,6 +313,7 @@ esp_err_t homelab_ops_register_http(httpd_handle_t server) {
     if(err==ESP_OK)err=tailnet_names_register_http(server);
     if(err==ESP_OK)err=notify_channels_register_http(server);
     if(err==ESP_OK)err=heartbeat_register_http(server);
+    if(err==ESP_OK)err=status_display_register_http(server);
 #if CONFIG_TSR_DDNS
     if(err==ESP_OK)err=ddns_register_http(server);
 #endif

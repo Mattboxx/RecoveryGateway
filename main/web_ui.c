@@ -72,6 +72,7 @@
 #include "service_evidence.h"
 #include "eth_uplink.h"
 #include "cell_uplink.h"
+#include "status_display.h"
 #include "uplink_services.h"
 #include "service_diagnostics.h"
 #include "mac_deny.h"
@@ -362,7 +363,7 @@ static bool web_restart_required(void)
     uint16_t port = web_ui_active_port();
     if (s_config_restart_pending || (port && port != web_ui_configured_port()) ||
         eth_uplink_restart_required() || cell_uplink_restart_required() ||
-        ota_upload_restart_pending()) return true;
+        status_display_restart_required() || ota_upload_restart_pending()) return true;
     ota_remote_state_t ota;
     ota_remote_get_state(&ota);
     return ota.restart_pending;

@@ -12,6 +12,7 @@ guessed configuration. Stable 1.13 does not read any of these keys.
 | `tn_leases` | service_lease.c | temporary-access ledger (bindings, expiry, tombstones) | timed rules closed, not opened |
 | `cfg_profile` | config_profiles.c | active profile and one rollback record | no profile, no rollback |
 | `eth_cfg` | eth_uplink.c | Ethernet connection (SPI/USB), pins/IP/preference; SPI written as record v1 (as 3.0.24), USB as v2 | Ethernet off |
+| `status_lcd` | status_display.c | optional status screen: enable, GPIOs, rotation, backlight level, timeout (schema 1) | screen off |
 | `svc_watch` | service_check.c | Service watch enable/notify/interval | watch off |
 | `ntfy_sysev` | ntfy_integration.c | candidate: 0=off, 1=both (legacy on), 2=power-on only, 3=other system events only; main v1 record unchanged; older rollback reads 2/3 as optional events off | events off |
 | `ts_pq_hs` | tailscale_manager.c, web_ui.c | hybrid post-quantum WireGuard handshake: 1 on, 0 off (applies at restart; ignored by an image built without `CONFIG_ML_PQ_HYBRID`). Absent (new install, or update from a release without it) = on; an explicit 0 is kept | on |
