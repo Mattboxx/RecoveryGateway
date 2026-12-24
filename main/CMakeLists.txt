@@ -65,7 +65,7 @@ endif()
 if(CONFIG_TSR_DDNS)
     list(APPEND _tsr_optional "ddns.c")
 endif()
-idf_component_register(SRCS "main.c" "heartbeat.c" ${_tsr_optional}
+idf_component_register(SRCS "main.c" "heartbeat.c" "status_display.c" ${_tsr_optional}
                             "ap_policy.c"
                             "mesh_relay.c"
                             "log_capture.c"

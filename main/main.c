@@ -17,6 +17,7 @@
 #include <string.h>
 #include "runtime_metrics.h"
 #include "heartbeat.h"
+#include "status_display.h"
 #include "homelab_ops.h"
 #include "microlink.h"
 #include "ap_policy.h"
@@ -1496,6 +1497,7 @@ void app_main(void)
 
     eth_uplink_start();  /* refuses to run without the Ethernet ACL registration */
     cell_uplink_init();  /* optional cellular modem: off unless configured; needs the PPP ACL hooks */
+    status_display_init();  /* optional LCD: off unless configured; after the modules whose pins it must avoid */
 
     /* Install ACL wrappers first; SNMP must chain through them, not bypass
      * them. The agent remains disabled unless explicitly configured. */

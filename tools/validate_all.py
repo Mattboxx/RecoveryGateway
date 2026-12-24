@@ -47,6 +47,7 @@ DRIVERS+=['power_diagnostics','power_diagnostics_ui']
 DRIVERS+=['wifi_lease']
 DRIVERS+=['wifi_scan']
 DRIVERS+=['heartbeat']
+DRIVERS+=['status_display']
 # Drivers own their compiler switches. Discover their literal environment
 # lookups so new fixture switches do not need a second registry.
 SANITIZER_GET = re.compile(r"""\b(?:os\.environ\.get|os\.getenv)\(\s*['"]([A-Z][A-Z0-9_]*_SANITIZE)['"]""")
@@ -180,6 +181,7 @@ def main():
         run('mesh-relay-ui',['node','tools/test_mesh_relay_ui.cjs'])
         run('pq-ui',['node','tools/test_pq_ui.cjs'])
         run('heartbeat-ui',['node','tools/test_heartbeat_ui.cjs'])
+        run('status-display-ui',['node','tools/test_status_display_ui.cjs'])
         run('setup-crypto',['node','tools/test_setup_crypto.cjs'])
         run('first-boot-ui',['node','tools/test_first_boot_ui.cjs'],900)
         run('site-browser',['node','tools/test_site_browser.cjs'],600)

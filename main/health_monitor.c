@@ -265,6 +265,28 @@ void saved_tcp_summary(char *out,size_t capacity)
     HUNLOCK();
 }
 
+unsigned saved_tcp_results(saved_tcp_result_t out[SAVED_TCP_MAX])
+{
+    if (!health_loaded) return 0;
+    uint64_t now=health_now();
+    unsigned count=0;
+    HLOCK();
+    for (unsigned i=0;i<SAVED_TCP_MAX;++i) {
+        const health_result *r=&saved_results[i];
+        if (!saved_targets[i].name[0]) continue;
+        saved_tcp_result_t *o=&out[count++];
+        memset(o,0,sizeof *o);
+        memcpy(o->name,saved_targets[i].name,sizeof o->name);
+        o->interval_s=saved_targets[i].interval_s;
+        if (!r->observed) continue;
+        o->state=r->outcome>0 ? SAVED_TCP_UP : r->outcome==0 ? SAVED_TCP_DOWN : SAVED_TCP_UNCLEAR;
+        o->latency_ms=r->latency;
+        o->age_s=now>r->observed ? (uint32_t)((now-r->observed)/1000) : 0;
+    }
+    HUNLOCK();
+    return count;
+}
+
 static bool health_configured(const health_config_t *c,unsigned role){
     return role==0?c->gateway_port!=0:role==1?c->dns_name[0]!=0:role==2?c->internet_ip[0]!=0:c->tailnet_target[0]!=0;
 }
