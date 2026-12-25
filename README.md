@@ -75,7 +75,19 @@ configuration, peers and measurements. Open an image for the full view.
 
 [Browse the gallery](https://mattboxx.github.io/RecoveryGateway/screenshots/) for mobile, first boot, recovery, alerts, firewall and diagnostics.
 
-## What's new in Firmware 3.1.10
+## What's new in Firmware 3.1.11
+
+- **No traffic outside a selected exit node.** While the tunnel does not exist
+  yet, for example just after a start, Internet access of connected devices is
+  blocked instead of using the normal connection.
+- **Hotel and train Wi-Fi.** When a network wants a sign-in page, the Status
+  page can allow direct access for 10 minutes; it closes by itself.
+- **DNS through the exit node**, optional and off by default, so that the local
+  network does not see which names are looked up.
+- **NAT type** compared between two servers and checked again after a change
+  of connection; **withdrawn subnet routes** removed without a restart.
+
+### Also in 3.1.10
 
 - **Device alerts no longer blame the wrong side.** When a scheduled device
   check fails, the gateway first checks that the router still answers. If its
@@ -368,7 +380,8 @@ Report vulnerabilities privately: see [SECURITY.md](SECURITY.md).
   destination per rule; a port forwarder, not transparent routing. UDP cannot
   be verified without an application reply.
 - **Exit node:** IPv4 only; IPv6 fails closed. A selected exit node fails
-  closed when unreachable.
+  closed when unreachable, also before the tunnel exists. By default the DNS
+  relay still asks the uplink's resolver; see *DNS through the exit node*.
 - **Not supported:** tailnet lock; Headscale with self-signed certificates.
 - **Post-quantum handshake and downgrades:** once a board has advertised
   post-quantum support, the Tailscale coordination server keeps announcing it

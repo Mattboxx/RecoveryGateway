@@ -2479,5 +2479,17 @@
  "Erase core dump": "删除核心转储",
  "Erase the stored core dump? It cannot be recovered.": "删除已保存的核心转储？删除后无法恢复。",
  "Kept until you erase it or the next crash replaces it.": "保留至你删除它，或被下一次崩溃覆盖。",
- "The core dump is a copy of the device memory at the crash and can contain keys and passwords. Share it only with someone you trust. The device never sends it anywhere.": "核心转储是设备崩溃时内存的副本，可能包含密钥和密码。只与你信任的人分享。设备不会将其发送到任何地方。"
+ "The core dump is a copy of the device memory at the crash and can contain keys and passwords. Share it only with someone you trust. The device never sends it anywhere.": "核心转储是设备崩溃时内存的副本，可能包含密钥和密码。只与你信任的人分享。设备不会将其发送到任何地方。",
+ "Allow direct access for 10 minutes": "允许直接访问 10 分钟",
+ "Close direct access": "关闭直接访问",
+ "The tunnel is not up yet: Internet access of connected devices is blocked, so nothing leaves outside the exit node.": "隧道尚未建立：已连接设备的互联网访问被阻止，以免有流量绕过出口节点。",
+ "If this Wi-Fi asks to sign in on a web page (hotel, train), allow direct access and open any site on a connected device.": "如果此 Wi-Fi 要求在网页上登录（酒店、火车），请允许直接访问，然后在已连接的设备上打开任意网站。",
+ "Direct access is open: connected devices use this network, not the exit node. Minutes left:": "直接访问已开启：已连接设备使用本网络，而非出口节点。剩余分钟：",
+ "DNS through the exit node": "通过出口节点进行 DNS 查询",
+ "Off: names are looked up on the local network, which can see them. On: with an exit node selected, the DNS relay asks through the tunnel, using the relay's own resolver or 1.1.1.1 when none is set. Names known only to your home router then stop working. Needs the DNS relay.": "关闭：在本地网络查询名称，本地网络可以看到。开启：选择出口节点后，DNS 中继通过隧道查询，使用中继设置的解析器，未设置时使用 1.1.1.1。仅家用路由器知道的名称将无法使用。需要 DNS 中继。",
+ "Direct access open": "直接访问已开启",
+ "Direct access closed": "直接访问已关闭",
+ "Direct access not changed": "直接访问未更改",
+ "Allow direct access?": "允许直接访问？",
+ "For 10 minutes connected devices use this network directly, not the exit node: websites see this connection and its operator can see where they connect. It ends by itself.": "在 10 分钟内，已连接设备直接使用本网络，而非出口节点：网站会看到此连接，网络运营者可以看到它们访问的地址。到时自动结束。"
 }

@@ -213,23 +213,25 @@ print('PASS: coordinator/WG entry gates, missing STUN baseline and external-RAM 
 coord = (ROOT / 'external/microlink/components/microlink/src/ml_coord.c').read_text()
 nat = 'if (ml->stun_public_ip == 0 || ml->stun_public_port == 0)' + coord.split(
     'if (ml->stun_public_ip == 0 || ml->stun_public_port == 0)', 1)[1].split('                        parsed = true;', 1)[0]
+nat_rule = 'static bool stun_nat_second(' + coord.split('static bool stun_nat_second(', 1)[1].split('\n}\n', 1)[0] + '\n}\n'
 nat_fixture = r'''
-typedef struct {uint32_t stun_public_ip,stun_fallback_ip;uint16_t stun_public_port,stun_secondary_port;
+typedef struct {uint32_t stun_public_ip,stun_fallback_ip,stun_nat_server;uint16_t stun_public_port,stun_secondary_port;
     unsigned stun_retry_count;bool stun_nat_checked,nat_mapping_varies;} nat_t;
+typedef nat_t microlink_t;
 #define ML_STUN_FALLBACK_PORT 19302
 static void ml_stun_send_probe_to(nat_t*m,uint32_t ip,unsigned port){(void)m;(void)ip;(void)port;}
-'''
+''' + nat_rule
 nat_tests = r'''
 int main(void){
     nat_t n={.stun_public_ip=0xc0000201};
-    sample(&n,0xc0000201,51820);assert(n.stun_public_port==51820 && !n.stun_nat_checked && !n.nat_mapping_varies);
-    sample(&n,0xc0000201,51820);assert(n.stun_nat_checked && !n.nat_mapping_varies);
-    n=(nat_t){0};sample(&n,0xc0000201,51820);sample(&n,0xc0000201,51821);
+    sample(&n,1,0xc0000201,51820);assert(n.stun_public_port==51820 && !n.stun_nat_checked && !n.nat_mapping_varies);
+    sample(&n,2,0xc0000201,51820);assert(n.stun_nat_checked && !n.nat_mapping_varies);
+    n=(nat_t){0};sample(&n,1,0xc0000201,51820);sample(&n,2,0xc0000201,51821);
     assert(n.stun_nat_checked && n.nat_mapping_varies);
 }
 '''
 run('Actual STUN comparison rejects zero baseline but retains valid equal/different-port detection',
-    headers + nat_fixture + 'static void sample(nat_t *ml,uint32_t pub_ip,uint16_t pub_port){' + nat + '}\n' + nat_tests)
+    headers + nat_fixture + 'static void sample(nat_t *ml,uint32_t server,uint32_t pub_ip,uint16_t pub_port){struct {uint32_t src_ip;} stun_pkt={server};' + nat + '}\n' + nat_tests)
 
 internal = (ROOT / 'external/microlink/components/microlink/include/microlink_internal.h').read_text()
 allocate = 'static inline void *ml_psram_malloc' + internal.split('static inline void *ml_psram_malloc', 1)[1].split('static inline void *ml_psram_calloc', 1)[0]

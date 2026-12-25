@@ -582,6 +582,9 @@ static esp_err_t status_handler(httpd_req_t *req)
         char buf[16];
         ip4_hbo_to_str(tailscale_exit_node_ip, buf, sizeof buf);
         cJSON_AddStringToObject(ts, "exit_node_ip", buf);
+        cJSON_AddBoolToObject(ts, "exit_blocked", lwip_route_hook_exit_blocked());
+        /* Whole minutes: the page needs no second-by-second countdown. */
+        cJSON_AddNumberToObject(ts, "direct_access_min", (lwip_route_hook_direct_remaining() + 59) / 60);
     }
     /* Peer count summary — full peer table lives at /api/tailscale.
      * While we are still in Registering state, microlink_peer_info_t.online
@@ -3669,6 +3672,7 @@ static esp_err_t tailscale_handler(httpd_req_t *req)
     cJSON_AddStringToObject(settings, "control_loss_mode",       control_loss_mode_name(tailscale_control_loss_mode));
     cJSON_AddNumberToObject(settings, "control_loss_grace_s",    tailscale_control_loss_grace_s);
     cJSON_AddBoolToObject  (settings, "lan_bypass",              tailscale_lan_bypass != 0);
+    cJSON_AddBoolToObject  (settings, "exit_node_dns",           tailscale_exit_dns != 0);
     cJSON_AddBoolToObject  (settings, "accept_routes",           tailscale_accept_routes != 0);
     cJSON_AddBoolToObject  (settings, "snat_subnet_routes",      tailscale_snat_subnet_routes != 0);
     cJSON_AddBoolToObject  (settings, "advertise_exit_node",     tailscale_advertise_exit_node != 0);
@@ -4061,6 +4065,7 @@ static esp_err_t tailscale_save_handler(httpd_req_t *req)
             { cJSON_GetObjectItem(s, "netcheck_override"), (void *)"ts_nc_ovr"  },
             { cJSON_GetObjectItem(s, "pq_handshake"),      (void *)"ts_pq_hs"   },
             { cJSON_GetObjectItem(s, "lan_bypass"),        (void *)"ts_lan_bp"  },
+            { cJSON_GetObjectItem(s, "exit_node_dns"),     (void *)"ts_exit_dns" },
             { cJSON_GetObjectItem(s, "accept_routes"),     (void *)"ts_acpt_rt" },
             { cJSON_GetObjectItem(s, "snat_subnet_routes"), (void *)"ts_snat_sr" },
             { cJSON_GetObjectItem(s, "advertise_exit_node"), (void *)"ts_adv_exit" },
@@ -4167,6 +4172,7 @@ static esp_err_t tailscale_save_handler(httpd_req_t *req)
             _TS_REFRESH_BOOL("netcheck_override",       tailscale_netcheck_override);
             _TS_REFRESH_BOOL("pq_handshake",            tailscale_pq_handshake);
             _TS_REFRESH_BOOL("lan_bypass",              tailscale_lan_bypass);
+            _TS_REFRESH_BOOL("exit_node_dns",           tailscale_exit_dns);
             _TS_REFRESH_BOOL("accept_routes",           tailscale_accept_routes);
             _TS_REFRESH_BOOL("snat_subnet_routes",      tailscale_snat_subnet_routes);
             _TS_REFRESH_BOOL("advertise_exit_node",     tailscale_advertise_exit_node);
@@ -4205,6 +4211,32 @@ static esp_err_t tailscale_save_handler(httpd_req_t *req)
 static esp_err_t reserve_restart(httpd_req_t *req, TaskHandle_t *task);
 
 enum { WEB_RESTART_CANCEL = 1, WEB_RESTART_COMMIT };
+
+/* POST /api/tailscale/direct {"seconds":600} -- opens (or with 0 closes) the
+ * direct-access window for a Wi-Fi sign-in page while an exit node is in use:
+ * forwarded traffic takes the uplink until it ends. Never saved. */
+static esp_err_t tailscale_direct_handler(httpd_req_t *req)
+{
+    if (require_auth(req) != ESP_OK) return ESP_FAIL;
+    char buf[64];
+    if (recv_body(req, buf, sizeof buf, NULL) != ESP_OK) return ESP_FAIL;
+    cJSON *root = json_guard_parse(buf);
+    const cJSON *seconds = root ? cJSON_GetObjectItem(root, "seconds") : NULL;
+    bool ok = cJSON_IsNumber(seconds) && seconds->valuedouble >= 0 &&
+              seconds->valuedouble <= LWIP_ROUTE_DIRECT_MAX_S && seconds->valuedouble == seconds->valueint;
+    uint32_t value = ok ? (uint32_t)seconds->valueint : 0;
+    cJSON_Delete(root);
+    if (!ok || !lwip_route_hook_direct_open(value)) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, ok ? "no exit node is in use" : "seconds must be 0 to 600");
+        return ESP_FAIL;
+    }
+    if (value) ESP_LOGW(TAG, "Direct access opened for %u s: forwarded traffic does not use the exit node", (unsigned)value);
+    else ESP_LOGI(TAG, "Direct access closed");
+    char resp[48];
+    snprintf(resp, sizeof resp, "{\"ok\":true,\"direct_access_min\":%u}", (unsigned)((value + 59) / 60));
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_sendstr(req, resp);
+}
 
 /* POST /api/tailscale/reset_identity — clears the device's stored
  * machine / wg / disco keypairs + cached peer table so the next boot
@@ -4348,6 +4380,13 @@ static const httpd_uri_t uri_tailscale_leave = {
     .uri      = "/api/tailscale/leave",
     .method   = HTTP_POST,
     .handler  = tailscale_leave_handler,
+    .user_ctx = NULL,
+};
+
+static const httpd_uri_t uri_tailscale_direct = {
+    .uri      = "/api/tailscale/direct",
+    .method   = HTTP_POST,
+    .handler  = tailscale_direct_handler,
     .user_ctx = NULL,
 };
 
@@ -6941,6 +6980,7 @@ esp_err_t web_ui_init(void)
     reg_uri(server, &uri_tailscale);
     reg_uri(server, &uri_tailscale_save);
     reg_uri(server, &uri_tailscale_reset_identity);
+    reg_uri(server, &uri_tailscale_direct);
     reg_uri(server, &uri_tailscale_leave);
     reg_uri(server, &uri_tailscale_ca);
     reg_uri(server, &uri_system);

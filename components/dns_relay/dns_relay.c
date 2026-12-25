@@ -103,6 +103,7 @@ static SemaphoreHandle_t s_udp_io;
 static unsigned s_udp_generation[2];
 static volatile dns_relay_local_cb_t s_local_cb = NULL;
 static volatile dns_relay_route_cb_t s_route_cb = NULL;
+static const dns_relay_tunnel_t *volatile s_tunnel;   /* exit-node path; NULL = always the uplink */
 
 /* Explicit registration-based health callback (see git history: weak-symbol
  * overrides didn't resolve reliably across the component link boundary). */
@@ -182,7 +183,9 @@ static atomic_int s_tcp_active;
 
 /* Resolve the live upstream IP every forward. Priority: explicit operator
  * override, then DNS learned from the STA DHCP lease. No public resolver is
- * contacted unless the operator or upstream DHCP server selected it. */
+ * contacted unless the operator or upstream DHCP server selected it; the
+ * operator does so with the "DNS through the exit node" option, since the
+ * uplink's resolver is not reachable from there. */
 static esp_netif_t *(*s_uplink_provider)(void);
 
 void dns_relay_set_uplink_provider(esp_netif_t *(*provider)(void))
@@ -208,6 +211,8 @@ static uint32_t pick_upstream(void)
 {
     uint32_t configured = atomic_load(&s_upstream_nbo);
     if (configured) return configured;
+    const dns_relay_tunnel_t *tunnel = s_tunnel;
+    if (tunnel && tunnel->in_use()) return DNS_RELAY_TUNNEL_RESOLVER;
     esp_netif_t *sta = s_uplink_provider ? s_uplink_provider() : esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
     if (sta) {
         esp_netif_dns_info_t info = {0};
@@ -544,6 +549,29 @@ static bool dns_reply_matches(const uint8_t *r, int rlen, const uint8_t *q, int 
     return true;
 }
 
+/* Does a query to this resolver use the tunnel? */
+static bool tunnel_device(uint32_t upstream, char name[6])
+{
+    const dns_relay_tunnel_t *tunnel = s_tunnel;
+    name[0] = 0;
+    return tunnel && tunnel->device(upstream, name);
+}
+
+/* A socket toward the resolver. With `tunnel` it is bound to that interface,
+ * so nothing sent on it can take the uplink, also if the tunnel goes away
+ * meanwhile; -1 while there is no tunnel. */
+static int upstream_socket(int type, int proto, bool tunnel, const char *name)
+{
+    if (tunnel && !name[0]) return -1;
+    int fd = socket(AF_INET, type, proto);
+    if (fd < 0 || !tunnel) return fd;
+    struct ifreq device = {0};
+    strlcpy(device.ifr_name, name, sizeof device.ifr_name);
+    if (setsockopt(fd, SOL_SOCKET, SO_BINDTODEVICE, &device, sizeof device) == 0) return fd;
+    close(fd);
+    return -1;
+}
+
 /* Receive the upstream answer to q: only from the server it was sent to,
  * only a matching reply. Stray datagrams are discarded (bounded). Returns
  * the length, 0 when none arrived in time, -1 on a socket error. */
@@ -607,7 +635,9 @@ static void tcp_timeouts(int fd, int ms)
 /* TCP connection to the resolver within `ms`, or -1. */
 static int tcp_connect(uint32_t upstream, int ms)
 {
-    int u = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    char device[6];
+    bool tunnel = tunnel_device(upstream, device);
+    int u = upstream_socket(SOCK_STREAM, IPPROTO_TCP, tunnel, device);
     if (u < 0) return -1;
     int flags = fcntl(u, F_GETFL, 0);
     fcntl(u, F_SETFL, flags | O_NONBLOCK);
@@ -629,7 +659,9 @@ static int tcp_connect(uint32_t upstream, int ms)
  * filling the buffer (possibly cut). */
 static int udp_ask(uint32_t upstream, uint8_t *q, int qlen, uint8_t *answer, int cap)
 {
-    int u = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    char device[6];
+    bool tunnel = tunnel_device(upstream, device);
+    int u = upstream_socket(SOCK_DGRAM, IPPROTO_UDP, tunnel, device);
     if (u < 0) return 0;
     struct timeval to = {.tv_sec = 2, .tv_usec = 0};
     setsockopt(u, SOL_SOCKET, SO_RCVTIMEO, &to, sizeof to);
@@ -703,6 +735,7 @@ static void worker_task(void *arg)
 {
     uint8_t *rbuf = arg;
     int up = -1;
+    bool up_tunnel = false;
 
     for (;;) {
         dns_work_t *w = NULL;
@@ -713,8 +746,13 @@ static void worker_task(void *arg)
             continue;
         }
 
+        /* A tunnel socket serves one query; the uplink's is kept. */
+        char device[6];
+        bool tunnel = tunnel_device(w->upstream, device);
+        if (up >= 0 && (tunnel || up_tunnel)) { close(up); up = -1; }
         if (up < 0) {
-            up = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+            up = upstream_socket(SOCK_DGRAM, IPPROTO_UDP, tunnel, device);
+            up_tunnel = tunnel;
             if (up >= 0) {
                 struct timeval to = {
                     .tv_sec  = DNS_RELAY_UP_TIMEOUT_MS / 1000,
@@ -1177,3 +1215,5 @@ void dns_relay_set_route(dns_relay_route_cb_t cb)
     s_route_cb = cb;
     atomic_fetch_add(&s_cache_epoch, 1);
 }
+
+void dns_relay_set_tunnel(const dns_relay_tunnel_t *tunnel) { s_tunnel = tunnel; }

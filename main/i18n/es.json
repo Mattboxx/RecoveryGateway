@@ -2479,5 +2479,17 @@
  "Erase core dump": "Borrar volcado",
  "Erase the stored core dump? It cannot be recovered.": "¿Borrar el volcado guardado? No se podrá recuperar.",
  "Kept until you erase it or the next crash replaces it.": "Se conserva hasta que lo borres o el próximo fallo lo sustituya.",
- "The core dump is a copy of the device memory at the crash and can contain keys and passwords. Share it only with someone you trust. The device never sends it anywhere.": "El volcado es una copia de la memoria del dispositivo en el momento del fallo y puede contener claves y contraseñas. Compártelo solo con alguien de confianza. El dispositivo nunca lo envía a ningún sitio."
+ "The core dump is a copy of the device memory at the crash and can contain keys and passwords. Share it only with someone you trust. The device never sends it anywhere.": "El volcado es una copia de la memoria del dispositivo en el momento del fallo y puede contener claves y contraseñas. Compártelo solo con alguien de confianza. El dispositivo nunca lo envía a ningún sitio.",
+ "Allow direct access for 10 minutes": "Permitir acceso directo durante 10 minutos",
+ "Close direct access": "Cerrar el acceso directo",
+ "The tunnel is not up yet: Internet access of connected devices is blocked, so nothing leaves outside the exit node.": "El túnel aún no está activo: el acceso a Internet de los dispositivos conectados está bloqueado para que nada salga fuera del nodo de salida.",
+ "If this Wi-Fi asks to sign in on a web page (hotel, train), allow direct access and open any site on a connected device.": "Si esta red Wi-Fi pide iniciar sesión en una página web (hotel, tren), permita el acceso directo y abra cualquier sitio en un dispositivo conectado.",
+ "Direct access is open: connected devices use this network, not the exit node. Minutes left:": "Acceso directo abierto: los dispositivos conectados usan esta red, no el nodo de salida. Minutos restantes:",
+ "DNS through the exit node": "DNS a través del nodo de salida",
+ "Off: names are looked up on the local network, which can see them. On: with an exit node selected, the DNS relay asks through the tunnel, using the relay's own resolver or 1.1.1.1 when none is set. Names known only to your home router then stop working. Needs the DNS relay.": "Desactivado: los nombres se consultan en la red local, que puede verlos. Activado: con un nodo de salida seleccionado, el relé DNS pregunta a través del túnel, con el servidor configurado en el relé o 1.1.1.1 si no hay ninguno. Los nombres que solo conoce su router dejan de funcionar. Requiere el relé DNS.",
+ "Direct access open": "Acceso directo abierto",
+ "Direct access closed": "Acceso directo cerrado",
+ "Direct access not changed": "Acceso directo sin cambios",
+ "Allow direct access?": "¿Permitir el acceso directo?",
+ "For 10 minutes connected devices use this network directly, not the exit node: websites see this connection and its operator can see where they connect. It ends by itself.": "Durante 10 minutos los dispositivos conectados usan esta red directamente, no el nodo de salida: los sitios ven esta conexión y su operador puede ver a dónde se conectan. Termina solo."
 }

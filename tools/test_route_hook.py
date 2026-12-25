@@ -10,6 +10,14 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 source = (ROOT / 'main/lwip_route_hook.c').read_text(encoding='utf-8')
 helpers = source.split('/* Tailscale CGNAT: 100.64.0.0/10 */', 1)[1].split('static bool s_wg_udp_pinned', 1)[0]
+header = (ROOT / 'main/lwip_route_hook.h').read_text(encoding='utf-8')
+header = header.replace('extern const dns_relay_tunnel_t', '''typedef struct {
+    bool (*in_use)(void);
+    bool (*device)(uint32_t upstream_nbo, char name[6]);
+} dns_relay_tunnel_t;
+extern const dns_relay_tunnel_t''')
+dns = 'typedef struct {\n    uint32_t dst_hbo;\n    bool required;\n    char name[6];' + source.split('typedef struct {\n    uint32_t dst_hbo;\n    bool required;\n    char name[6];', 1)[1].split('/* ---------------------------------------------------------------------', 1)[0]
+header = header[header.index('bool lwip_route_hook_exit_node_in_use'):header.index('/* Enable/disable the per-packet')]
 hook_start = 'static struct netif *route_src_hook(const ip4_addr_t *src, const ip4_addr_t *dest);'
 hook = hook_start + source.split(hook_start, 1)[1].split('/* ---------------------------------------------------------------------', 1)[0]
 diagnostic = 'static void name_netif' + source.split('static void name_netif', 1)[1].split('/* ---------------------------------------------------------------------', 1)[0]
@@ -66,6 +74,7 @@ static uint32_t swap32(uint32_t x) { return ((x&255)<<24)|((x&0xff00)<<8)|((x>>8
 #define ESP_LOGW(...) ((void)0)
 #define ESP_OK 0
 #define ERR_OK 0
+#define ERR_RTE (-4)
 static int tcpip_callback_wait(void (*callback)(void *), void *arg) {
     callback(arg); return ERR_OK;
 }
@@ -74,6 +83,9 @@ typedef struct { uint32_t network; uint8_t prefix_len; } tailscale_accepted_rout
 static tailscale_accepted_route_t tailscale_accepted_routes[TAILSCALE_ACCEPTED_ROUTES_MAX];
 static int tailscale_accepted_routes_count;
 static uint32_t tailscale_exit_node_ip;
+static int32_t tailscale_enabled=1, tailscale_exit_dns;
+static int64_t now_us=5000000;
+static int64_t esp_timer_get_time(void) { return now_us; }
 static int32_t tailscale_lan_bypass, tailscale_accept_routes;
 static _Thread_local int core_depth;
 static atomic_int lock_count;
@@ -161,7 +173,8 @@ int main(void) {
     __wrap_ip_napt_forward(NULL,&header,&wg,&sta);
     assert(napt_calls==3 && !napt_enabled_at_call);
     __wrap_ip_napt_forward(NULL,&header,&ap,&wg); assert(napt_calls==3);
-    ap.napt=1; __wrap_ip_napt_forward(NULL,&header,&ap,&sta);
+    ap.napt=1; header.dest.addr=swap32(0x08080808); __wrap_ip_napt_forward(NULL,&header,&ap,&sta);
+    header.dest.addr=swap32(0x6450463d);
     assert(napt_calls==4 && napt_enabled_at_call && ap.napt==1);
     header.proto=17; __wrap_ip_napt_forward(NULL,&header,&ap,&wg);
     assert(napt_calls==5 && napt_enabled_at_call);
@@ -178,7 +191,7 @@ int main(void) {
     tailscale_accept_routes=1;
     header.proto=17;
     __wrap_ip_napt_forward(NULL,&header,&ap,&wg); assert(napt_calls==2);
-    header.proto=6;
+    header.proto=6; header.dest.addr=swap32(0x08080808);
     __wrap_ip_napt_forward(NULL,&header,&ap,&sta); assert(napt_calls==3);
     header.dest.addr=swap32(0x0a150102);
     __wrap_ip_napt_forward(NULL,&header,&ap,&wg); assert(napt_calls==4);
@@ -356,6 +369,76 @@ int main(void) {
     dns_servers[0].addr=swap32(0xc0a801fe); dns_sets=0;
     cell_dns_follow(&ppp2,&sta); assert(dns_servers[0].addr==swap32(0xc0a801fe) && dns_sets==0);  /* PPP: left alone */
     cell_dns_follow(NULL,&sta);
+    /* Fail closed while the tunnel does not exist. lwIP then uses the default
+     * route, the uplink: the forward path has to drop the packet. */
+    #define FORWARD(in,to,out) (header=(struct ip_hdr){.src={swap32(0xc0a80402)},.dest={swap32(to)},.proto=17}, \
+                                __wrap_ip_napt_forward(NULL,&header,(in),(out)))
+    #define EXPLAINED(from,to,text) do { char n_[16], w_[160]; route_explain(from,to,n_,sizeof n_,w_,sizeof w_); \
+        if(!strstr(w_,text)) { fprintf(stderr,"explain %08x: %s\n",to,w_); abort(); } } while(0)
+    reset(); netif_default=&sta;
+    assert(FORWARD(&ap,0x08080808,&sta)==ERR_OK && FORWARD(&ap,0x0a000001,&sta)==ERR_OK);   /* no exit node: unchanged */
+    wg.ip.addr=0;                                                                          /* boot, tunnel absent */
+    assert(FORWARD(&ap,0x08080808,&sta)==ERR_OK && FORWARD(&ap,0x0a000001,&sta)==ERR_OK);   /* still unchanged */
+    assert(FORWARD(&ap,0x6450463d,&sta)==ERR_RTE);                                         /* tailnet address */
+    EXPLAINED(0xc0a80402,0x6450463d,"dropped");
+    tailscale_exit_node_ip=0x6450463d; tailscale_lan_bypass=1;
+    napt_calls=0;
+    assert(FORWARD(&ap,0x08080808,&sta)==ERR_RTE && FORWARD(&sta,0x08080808,&sta)==ERR_RTE && napt_calls==0);
+    EXPLAINED(0xc0a80402,0x08080808,"dropped");
+    assert(__wrap_ip4_route_src_hook(&(ip4_addr_t){swap32(0xc0a80402)},&(ip4_addr_t){swap32(0x08080808)})==NULL);
+    expect(0,0x08080808,&sta);                                                             /* own control traffic */
+    struct netif usb=sta; usb.name[0]='e'; usb.name[1]='n';
+    struct netif modem=sta; modem.name[0]='p'; modem.name[1]='p';
+    assert(FORWARD(&ap,0x08080808,&usb)==ERR_RTE && FORWARD(&ap,0x08080808,&modem)==ERR_RTE);
+    assert(FORWARD(&sta,0xc0a80402,&ap)==ERR_OK && FORWARD(&wg,0x08080808,&sta)==ERR_OK);  /* toward AP, tunnel ingress */
+    assert(FORWARD(&ap,0xc0a80164,&sta)==ERR_OK && FORWARD(&ap,0x0a000001,&sta)==ERR_OK);  /* LAN bypass */
+    tailscale_lan_bypass=0;
+    assert(FORWARD(&ap,0xc0a80164,&sta)==ERR_OK && FORWARD(&ap,0x0a000001,&sta)==ERR_RTE); /* on-link only */
+    tailscale_enabled=0; assert(FORWARD(&ap,0x08080808,&sta)==ERR_OK); tailscale_enabled=1;
+    wg.ip.addr=swap32(0x6450463c); wg.up=false;                                            /* tunnel down */
+    assert(FORWARD(&ap,0x08080808,&sta)==ERR_RTE); EXPLAINED(0xc0a80402,0x08080808,"dropped");
+    wg.up=true; assert(FORWARD(&ap,0x08080808,&wg)==ERR_OK);
+    /* Accepted routes: a route on the uplink's own subnet stays reachable. */
+    reset(); netif_default=&sta; tailscale_accept_routes=1;
+    { tailscale_accepted_route_t held[2]={{0x0a140000,16},{0xc0a80100,24}}; publish_accepted_routes(held,2); }
+    assert(FORWARD(&ap,0x0a140102,&wg)==ERR_OK);
+    wg.ip.addr=0;
+    assert(FORWARD(&ap,0x0a140102,&sta)==ERR_RTE && FORWARD(&ap,0x0a150102,&sta)==ERR_OK);
+    assert(FORWARD(&ap,0xc0a80164,&sta)==ERR_OK); EXPLAINED(0xc0a80402,0x0a140102,"dropped");
+    /* An uplink inside 100.64.0.0/10 keeps its own subnet. */
+    reset(); netif_default=&sta; wg.ip.addr=0; sta.ip.addr=swap32(0x64600114);
+    assert(FORWARD(&ap,0x64600101,&sta)==ERR_OK && FORWARD(&ap,0x6450463d,&sta)==ERR_RTE);
+    /* Direct-access window: operator only, bounded, ends by itself. */
+    reset(); netif_default=&wg;
+    assert(!lwip_route_hook_direct_open(60) && !lwip_route_hook_direct_remaining());       /* no exit node */
+    tailscale_exit_node_ip=0x6450463d; tailscale_lan_bypass=1;
+    assert(!lwip_route_hook_direct_open(LWIP_ROUTE_DIRECT_MAX_S+1) && !lwip_route_hook_direct_remaining());
+    expect(0xc0a80402,0x08080808,&wg);
+    assert(lwip_route_hook_direct_open(600) && lwip_route_hook_direct_remaining()==600);
+    expect(0xc0a80402,0x08080808,&sta); assert(FORWARD(&ap,0x08080808,&sta)==ERR_OK);
+    expect(0xc0a80402,0x6450463d,&wg);                                                     /* tailnet still tunnelled */
+    expect(0x08080808,0xc0a80402,&ap);
+    tailscale_lan_bypass=0; expect(0xc0a80402,0x0a000001,&sta); tailscale_lan_bypass=1;
+    wg.ip.addr=0; expect(0xc0a80402,0x08080808,&sta);
+    assert(FORWARD(&ap,0x08080808,&sta)==ERR_OK && FORWARD(&ap,0x6450463d,&sta)==ERR_RTE);
+    now_us+=599LL*1000000; assert(lwip_route_hook_direct_remaining()==1 && FORWARD(&ap,0x08080808,&sta)==ERR_OK);
+    now_us+=1000000; assert(!lwip_route_hook_direct_remaining() && !s_direct_until_s && FORWARD(&ap,0x08080808,&sta)==ERR_RTE);
+    wg.ip.addr=swap32(0x6450463c); expect(0xc0a80402,0x08080808,&wg);
+    assert(lwip_route_hook_direct_open(600) && lwip_route_hook_direct_open(0) && !lwip_route_hook_direct_remaining());
+    expect(0xc0a80402,0x08080808,&wg);
+    /* DNS relay path: opt-in, only with an exit node, closed during no tunnel. */
+    #define PATH(ip,want,dev) do { char d_[6]="?"; bool r_=lwip_route_hook_dns.device(swap32(ip),d_); \
+        assert(r_==(want) && (!(want) || !strcmp(d_,dev))); } while(0)
+    reset(); netif_default=&wg; tailscale_exit_node_ip=0x6450463d; tailscale_lan_bypass=1;
+    assert(!lwip_route_hook_dns.in_use()); PATH(0x01010101,false,"");                       /* off by default */
+    tailscale_exit_dns=1; assert(lwip_route_hook_dns.in_use());
+    PATH(0x01010101,true,"wg0"); PATH(0xc0a80101,false,""); PATH(0x0a000001,false,"");
+    wg.ip.addr=0; PATH(0x01010101,true,""); wg.ip.addr=swap32(0x6450463c);
+    wg.up=false; PATH(0x01010101,true,""); wg.up=true;
+    assert(lwip_route_hook_direct_open(60) && !lwip_route_hook_dns.in_use()); PATH(0x01010101,false,"");
+    assert(lwip_route_hook_direct_open(0));
+    tailscale_exit_node_ip=0; assert(!lwip_route_hook_dns.in_use()); PATH(0x01010101,false,"");
+    tailscale_exit_dns=0;
     reset(); tailscale_accept_routes=1;
     tailscale_accepted_route_t routes[32], snapshot[32];
     for(int i=0;i<32;i++) routes[i]=(tailscale_accepted_route_t){0x0a000000u+(i<<16),16};
@@ -399,7 +482,7 @@ int main(void) {
 '''
 with tempfile.TemporaryDirectory(prefix='route-hook-') as directory:
     path = Path(directory)
-    (path / 'test.c').write_text(fixture + perf_hooks + helpers + hook + diagnostic + napt + tests, encoding='utf-8')
+    (path / 'test.c').write_text(fixture + perf_hooks + header + helpers + hook + diagnostic + dns + napt + tests, encoding='utf-8')
     flags = ['-std=c11', '-pthread', '-Wall', '-Wextra', '-Werror', '-Wno-unused-function', '-Wno-unused-variable']
     if os.environ.get('ROUTE_SANITIZE') == '1':
         flags += ['-fsanitize=address,undefined', '-fno-omit-frame-pointer']
