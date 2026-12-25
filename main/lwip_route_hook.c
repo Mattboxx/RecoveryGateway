@@ -388,6 +388,88 @@ static bool accepted_route_lookup(uint32_t dst_hbo, tailscale_accepted_route_t *
     return found;
 }
 
+/* Direct-access window. The operator opens it from the Web UI to reach a
+ * Wi-Fi sign-in page (hotel, train) while an exit node is selected: until it
+ * ends, forwarded traffic uses the uplink instead of the exit node. In RAM
+ * only, so a restart closes it. 0 = closed (one load per packet). */
+static atomic_uint s_direct_until_s;
+
+static uint32_t uptime_s(void) { return (uint32_t)(esp_timer_get_time() / 1000000); }
+
+uint32_t lwip_route_hook_direct_remaining(void)
+{
+    uint32_t until = atomic_load(&s_direct_until_s);
+    if (!until) return 0;
+    uint32_t now = uptime_s();
+    if (now < until) return until - now;
+    /* Expired: back to the single load, unless it was just opened again. */
+    (void)atomic_compare_exchange_strong(&s_direct_until_s, &until, 0);
+    return 0;
+}
+
+bool lwip_route_hook_direct_open(uint32_t seconds)
+{
+    if (seconds > LWIP_ROUTE_DIRECT_MAX_S || (seconds && !lwip_route_hook_exit_node_in_use())) return false;
+    atomic_store(&s_direct_until_s, seconds ? uptime_s() + seconds : 0);
+    return true;
+}
+
+bool lwip_route_hook_exit_node_in_use(void)
+{
+    return tailscale_enabled && tailscale_exit_node_ip != 0;
+}
+
+/* An interface that leaves the gateway outside the tunnel: Wi-Fi station,
+ * Ethernet, PPP or a USB network. "lo" is lwIP's loopback. */
+static inline bool netif_is_uplink(const struct netif *n)
+{
+    return n && !netif_is_wg(n) && !netif_is_ap(n) && !(n->name[0] == 'l' && n->name[1] == 'o');
+}
+
+/* Is dst inside the prefix of a live interface other than the tunnel? */
+static bool dst_is_onlink(uint32_t dst_hbo)
+{
+    extern struct netif *netif_list;
+    ip4_addr_t dst = {.addr = lwip_htonl(dst_hbo)};
+    for (struct netif *n = netif_list; n; n = n->next) {
+        if (netif_is_wg(n) || !netif_is_up(n) || !netif_is_link_up(n)) continue;
+        const ip4_addr_t *addr = netif_ip4_addr(n), *mask = netif_ip4_netmask(n);
+        if (ip4_addr_isany_val(*addr) || ip4_addr_isany_val(*mask)) continue;
+        if (ip4_addr_netcmp(&dst, addr, mask)) return true;
+    }
+    return false;
+}
+
+/* Must a forwarded packet to dst be dropped rather than leave through an
+ * uplink? The route hook can only prefer an interface: while the tunnel does
+ * not exist (from boot until the control plane answers) its choice falls
+ * through to the default route, the uplink, and an exit node's traffic left
+ * outside the tunnel. The forward path asks here before letting go.
+ * Same exceptions as the hook: LAN bypass, and private addresses on the
+ * uplink's own subnet. Based on Csontikka's fix for GHSA-gr8g-6947-48rm
+ * (reported by tburman), MIT. TCP/IP context. */
+static bool tunnel_required(uint32_t dst_hbo)
+{
+    if (!tailscale_enabled) return false;
+    if (ip_in_cgnat(dst_hbo)) return cgnat_local_exception(dst_hbo, NULL) == NULL;
+    tailscale_accepted_route_t accepted;
+    if (tailscale_accept_routes && accepted_route_lookup(dst_hbo, &accepted) && !dst_is_onlink(dst_hbo)) return true;
+    if (tailscale_exit_node_ip == 0 || lwip_route_hook_direct_remaining()) return false;
+    if (ip_is_rfc1918(dst_hbo)) return !tailscale_lan_bypass && !dst_is_onlink(dst_hbo);
+    return !(tailscale_lan_bypass && dst_is_onlink(dst_hbo));
+}
+
+typedef struct {
+    uint32_t dst_hbo;
+    bool required;
+} tunnel_query_t;
+
+static void tunnel_required_cb(void *ctx)
+{
+    tunnel_query_t *q = ctx;
+    q->required = tunnel_required(q->dst_hbo);
+}
+
 static bool s_wg_udp_pinned = false;
 static esp_ping_handle_t s_keepalive_ping = NULL;
 static uint32_t s_keepalive_target = 0;
@@ -666,6 +748,8 @@ bool lwip_route_hook_supervisor_degraded(void)
  *   3. Exit-node on AND lan_bypass on AND dst is RFC1918 private → STA.
  *   4. Fall through to ESP-IDF default behavior (matching src IP →
  *      netif).
+ * A forwarded packet that needs a tunnel which does not exist is dropped by
+ * the ip_napt_forward wrapper below (tunnel_required).
  */
 extern struct netif *__real_ip4_route_src_hook(const ip4_addr_t *src,
                                                  const ip4_addr_t *dest);
@@ -870,6 +954,11 @@ static struct netif *route_src_hook(const ip4_addr_t *src, const ip4_addr_t *des
                     return n;
                 }
             }
+        } else if (lwip_route_hook_direct_remaining()) {
+            /* Operator's direct-access window: the uplink, not the tunnel
+             * (netif_default points at it in this mode). */
+            struct netif *n = dst_is_onlink(dst_hbo) ? NULL : find_wan_uplink();
+            if (n) return n;
         } else if (!is_priv) {
             /* Forwarded packet (AP client → public). Steer into the
              * tunnel explicitly — don't fall through to the IDF default
@@ -967,10 +1056,14 @@ void route_explain(uint32_t src_hbo, uint32_t dst_hbo,
             return;
         }
         struct netif *wg = find_wg_netif();
-        name_netif(wg, out_netif, out_netif_size);
-        snprintf(out, out_size,
-                 "CGNAT (100.64.0.0/10) → WG tunnel (Phase 1.5c built-in)");
-        return;
+        if (wg) {
+            name_netif(wg, out_netif, out_netif_size);
+            snprintf(out, out_size,
+                     "CGNAT (100.64.0.0/10) → WG tunnel (Phase 1.5c built-in)");
+            return;
+        }
+        /* No tunnel: a forwarded packet is dropped (below), the gateway's own
+         * follows the default route. */
     }
 
     /* 1b. Accept-routes table lookup — only kicks in for FORWARDED
@@ -986,6 +1079,7 @@ void route_explain(uint32_t src_hbo, uint32_t dst_hbo,
             if ((dst_hbo & mask) ==
                 (accepted[i].network & mask)) {
                 struct netif *wg = find_wg_netif();
+                if (!wg) break;
                 name_netif(wg, out_netif, out_netif_size);
                 uint32_t nw = accepted[i].network;
                 /* Resolve the advertising peer's hostname. */
@@ -1075,7 +1169,7 @@ void route_explain(uint32_t src_hbo, uint32_t dst_hbo,
                                  "(bypassing exit-node to break chicken-and-egg)");
                     return;
                 }
-            } else {
+            } else if (!lwip_route_hook_direct_remaining()) {
                 struct netif *wg = find_wg_netif();
                 if (wg && netif_is_up(wg)) {
                     /* Look up the exit-node peer's hostname. */
@@ -1099,6 +1193,25 @@ void route_explain(uint32_t src_hbo, uint32_t dst_hbo,
                     return;
                 }
             }
+        }
+    }
+
+    if (!src_is_self) {
+        if (tailscale_exit_node_ip != 0 && lwip_route_hook_direct_remaining() && !dst_is_onlink(dst_hbo)) {
+            struct netif *n = find_wan_uplink();
+            if (n) {
+                name_netif(n, out_netif, out_netif_size);
+                snprintf(out, out_size, "direct access is open: the uplink, not the exit node");
+                return;
+            }
+        }
+        /* 2d. No tunnel: ip_napt_forward's wrapper drops what may not take
+         * the uplink. */
+        tunnel_query_t q = {.dst_hbo = dst_hbo};
+        struct netif *wg = find_wg_netif();
+        if ((!wg || !netif_is_up(wg)) && tcpip_callback_wait(tunnel_required_cb, &q) == ERR_OK && q.required) {
+            snprintf(out, out_size, "needs the tunnel, which is down → dropped");
+            return;
         }
     }
 
@@ -1219,6 +1332,10 @@ err_t __wrap_ip_napt_forward(struct pbuf *p, struct ip_hdr *iphdr,
 static err_t napt_forward(struct pbuf *p, struct ip_hdr *iphdr, struct netif *inp, struct netif *outp)
 {
     if (iphdr != NULL) {
+        /* Fail closed; an error makes ip4_forward drop the packet. Tunnel
+         * ingress keeps its own rules (subnet router, exit-node server). */
+        if (inp && !netif_is_wg(inp) && netif_is_uplink(outp) &&
+            tunnel_required(lwip_ntohl(iphdr->dest.addr))) return ERR_RTE;
         uint8_t proto = IPH_PROTO(iphdr);
         uint16_t src_port = 0, dest_port = 0;
         if ((proto == 6 || proto == 17) && p && p->len >= IPH_HL(iphdr) * 4 + 4) {

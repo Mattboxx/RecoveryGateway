@@ -2,6 +2,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -14,6 +15,18 @@ void lwip_route_hook_init(void);
 /* Task and TCP/IP request storage are ready. Route convergence is separate. */
 bool lwip_route_hook_supervisor_running(void);
 bool lwip_route_hook_supervisor_degraded(void);
+
+/* Tailscale is on and an exit node is selected: traffic forwarded to public
+ * addresses uses the tunnel or is dropped. */
+bool lwip_route_hook_exit_node_in_use(void);
+
+/* Direct-access window for a Wi-Fi sign-in page: for `seconds` (0 closes it)
+ * forwarded traffic uses the uplink instead of the exit node. Never opens by
+ * itself, not kept across a restart. False when out of range or when no exit
+ * node is in use. */
+#define LWIP_ROUTE_DIRECT_MAX_S 600u
+bool lwip_route_hook_direct_open(uint32_t seconds);
+uint32_t lwip_route_hook_direct_remaining(void);   /* seconds left; 0 = closed */
 
 /* Enable/disable the per-packet [ROUTE_HOOK] WARN trace at runtime. OFF at
  * boot — it's high-volume and carries no wedge signal. Turn it on only for a
