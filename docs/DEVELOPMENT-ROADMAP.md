@@ -280,6 +280,20 @@ saves, no banner after a data-limit save, and the About source text.
   imposta ethernet o SIM dati che appaia il tasto di reboot come le altre cose
   che lo richiedono").
 
+## Optional status screen on LCD dongles (owner, 2026-12-25)
+
+Issue 75 and draft PR 76 propose status pages on ESP32-S3 USB sticks with a
+160x80 ST7735 panel. Accepted for the roadmap without a date, on conditions:
+
+- off by default and no noticeable RAM, speed or stability cost while off or
+  on boards without a display; the flash size it adds to every image must be
+  measured;
+- the owner has no board with an LCD, so nothing here is qualified until such
+  hardware is available (it depends on project support). The contributor's own
+  device results are the only ones so far.
+
+Next: review PR 76 when the owner asks for it.
+
 ## 3.0.26 and later — Tailnet reach (owner decision, 2026-11-18)
 
 Owner: "procedi in tutti i punti" after the 3.0.25 review

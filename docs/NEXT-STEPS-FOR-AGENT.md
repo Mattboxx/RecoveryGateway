@@ -1,5 +1,13 @@
 # Maintainer continuation
 
+## In preparation: 3.1.11 (2026-12-25, not published)
+
+Branch `feat/3.1.11` here and in `external/microlink` (`4aa5af7`, not pushed).
+Scope in CHANGELOG and ADR-039, upstream review in
+`docs/UPSTREAM-0.1.52-REVIEW.md`, records in VALIDATION-STATUS. Next: base
+checks on board A with the archived `fd781bb` image; an exit-node run changes
+settings and needs the owner's go-ahead. Publication needs the owner.
+
 ## Current release: 3.1.10 (2026-12-22)
 
 Branch `fix/monitor-own-link`: router check before blaming a device, step-wise

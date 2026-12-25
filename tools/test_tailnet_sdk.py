@@ -21,7 +21,9 @@ policy=('bool tailnet_forward_source_allowed'+source.split('bool tailnet_forward
 core=(ROOT/'main/tailnet_input.c').read_text(encoding='utf-8')
 route_source=(ROOT/'main/lwip_route_hook.c').read_text(encoding='utf-8')
 napt_marker='static err_t napt_forward('
-service_napt=napt_marker+route_source.split(napt_marker,1)[1]
+kinds=''.join(name+route_source.split(name,1)[1].split('\n}\n',1)[0]+'\n}\n' for name in
+    ('static inline bool netif_is_wg(','static inline bool netif_is_ap(','static inline bool netif_is_uplink('))
+service_napt=kinds+napt_marker+route_source.split(napt_marker,1)[1]
 
 options=r'''
 #define NO_SYS 1
@@ -121,6 +123,9 @@ static struct netif *cell_uplink_selected_lwip(void) { return NULL; }
 static bool netif_is_sta(const struct netif *n) { (void)n; return false; }
 static bool ip_in_cgnat(uint32_t ip) { return (ip & 0xffc00000u) == 0x64400000u; }
 static bool tailscale_snat_subnet_routes;
+/* The policy itself is covered by test_route_hook.py; here: what real lwIP does with the refusal. */
+static bool needs_tunnel;
+static bool tunnel_required(uint32_t dst) { return needs_tunnel && dst==0x08080808; }
 static bool tailscale_exit_server_active(void) { return false; }
 err_t __real_ip_napt_forward(struct pbuf *,struct ip_hdr *,struct netif *,struct netif *);
 static unsigned forwarded,local_packets;
@@ -184,6 +189,9 @@ static err_t ethernet_output(struct netif *n,struct pbuf *p,const ip4_addr_t *de
     assert(n==&sta && lwip_ntohl(dest->addr)==0xc0000263);++replies;
     last_size=p->tot_len;assert(last_size<=sizeof last_packet);
     assert(pbuf_copy_partial(p,last_packet,last_size,0)==last_size);return ERR_OK;
+}
+static err_t uplink_output(struct netif *n,struct pbuf *p,const ip4_addr_t *dest) {
+    assert(n==&sta && lwip_ntohl(dest->addr)==0x08080808);(void)p;++replies;return ERR_OK;
 }
 static struct pbuf *packet(uint8_t proto,uint32_t src,uint16_t offset,uint16_t payload) {
     struct pbuf *p=pbuf_alloc(PBUF_RAW,(u16_t)(20+payload),PBUF_RAM);assert(p);
@@ -321,6 +329,22 @@ int main(int argc,char **argv) {
         }
         assert(ip_napt_enable_netif(&ap,0));
         puts("PASS: actual SDK TCP tuple retained only for an accepted subnet; UDP keeps NAPT");
+        return 0;
+    }
+    if(!strcmp(argv[1],"tunnel-required")) {
+        /* Client on the AP, exit node selected, route falls back to the uplink. */
+        sta.output=uplink_output;sta.mtu=ap.mtu=1500;assert(ip_napt_enable_netif(&ap,1));
+        for(unsigned blocked=0;blocked<3;blocked++) {
+            struct pbuf *p=packet(proto,0xc0000363,0,proto==6?20:8);uint8_t *b=p->payload;
+            uint32_t dest=lwip_htonl(0x08080808);memcpy(b+16,&dest,4);
+            if(proto==6)b[33]=2;
+            b[10]=b[11]=0;uint16_t sum=inet_chksum(b,20);memcpy(b+10,&sum,2);
+            needs_tunnel=blocked==1;replies=0;
+            assert(ip4_input(p,&ap)==ERR_OK && !local_packets && !forwarded);
+            assert(replies==(blocked==1?0u:1u));
+        }
+        assert(ip_napt_enable_netif(&ap,0));
+        puts("PASS: actual SDK forwarding drops a packet that needs the missing tunnel, and only that");
         return 0;
     }
     if(!strcmp(argv[1],"napt-startup-faults")) {
@@ -500,7 +524,7 @@ with tempfile.TemporaryDirectory(prefix='tailnet-sdk-') as directory:
     if os.environ.get('TAILNET_SANITIZE')=='1':flags+=['-fsanitize=address,undefined','-fno-omit-frame-pointer']
     implementation=[str(ROOT/'main/tailnet_reassembly.c'), str(generated/'ip4_napt.c'), str(generated/'timeouts.c')]
     subprocess.run([os.environ.get('CC','gcc'),*flags,str(path/'test.c'),*implementation,*(str(sdk/'src'/f) for f in files),'-o',str(binary)],check=True)
-    for scenario in ('large-udp','accepted-subnet','napt-startup-faults','ap-stopped','ethernet-ap-stopped','plain','fragment','short','split','split-oom','complete','denied','oom','bad-checksum',
+    for scenario in ('large-udp','accepted-subnet','tunnel-required','napt-startup-faults','ap-stopped','ethernet-ap-stopped','plain','fragment','short','split','split-oom','complete','denied','oom','bad-checksum',
                      'interface-isolation','protocol-isolation','native-isolation','overlap','expiry','capacity',
                      'expiry-queue-failure','expiry-wrap','chain-capacity','mutations'):
         for proto in ((17,) if scenario=="large-udp" else (6,17)):
