@@ -1,9 +1,9 @@
 # Validation records
 
-## 3.1.11 (not released): exit node closed without a tunnel, direct-access window, tunnel DNS, NAT check (2026-12-25)
+## 3.1.11: exit node closed without a tunnel, direct-access window, tunnel DNS, NAT check (2026-12-25, released as Latest: PR 77, merge b0e53f0)
 
-Source `fd781bb` on `feat/3.1.11` (ESP-IDF 6.1.1, MicroLink `4aa5af7`, local
-only); later commits change tests and records. BIN
+Source `fd781bb` on `feat/3.1.11` (ESP-IDF 6.1.1, MicroLink `4aa5af7`);
+later commits change tests and records. BIN
 bc31750332b17a1b34046d888241559742674c815271d3171f154046018c07a4, ELF
 260ad783f62a4bb2a5b79d86fff252aa2ba1029570f12b75d31e974657b9d1af; archive in
 ignored `build/development-3.1.11/fd781bb/`; provenance PASS; 76.5% of the slot.
