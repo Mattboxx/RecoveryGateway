@@ -112,6 +112,20 @@ void dns_relay_set_local_resolver(dns_relay_local_cb_t cb);
 typedef uint32_t (*dns_relay_route_cb_t)(const uint8_t *query, int len);
 void dns_relay_set_route(dns_relay_route_cb_t cb);
 
+/* Optional path for forwarded queries, for DNS through an exit node. NULL
+ * (default) = every query uses the uplink. Called on relay tasks; must be
+ * short.
+ * in_use: queries follow the exit node now, so the resolver learned from the
+ * uplink is not used: the operator's, else DNS_RELAY_TUNNEL_RESOLVER.
+ * device: must a query to this resolver use the tunnel? Then `name` is the
+ * tunnel's interface, or "" while there is none: the query is not sent. */
+#define DNS_RELAY_TUNNEL_RESOLVER 0x01010101u    /* 1.1.1.1, any byte order */
+typedef struct {
+    bool (*in_use)(void);
+    bool (*device)(uint32_t upstream_nbo, char name[6]);
+} dns_relay_tunnel_t;
+void dns_relay_set_tunnel(const dns_relay_tunnel_t *tunnel);
+
 #ifdef __cplusplus
 }
 #endif

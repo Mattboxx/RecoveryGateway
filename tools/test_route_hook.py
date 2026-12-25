@@ -11,6 +11,12 @@ ROOT = Path(__file__).resolve().parents[1]
 source = (ROOT / 'main/lwip_route_hook.c').read_text(encoding='utf-8')
 helpers = source.split('/* Tailscale CGNAT: 100.64.0.0/10 */', 1)[1].split('static bool s_wg_udp_pinned', 1)[0]
 header = (ROOT / 'main/lwip_route_hook.h').read_text(encoding='utf-8')
+header = header.replace('extern const dns_relay_tunnel_t', '''typedef struct {
+    bool (*in_use)(void);
+    bool (*device)(uint32_t upstream_nbo, char name[6]);
+} dns_relay_tunnel_t;
+extern const dns_relay_tunnel_t''')
+dns = 'typedef struct {\n    uint32_t dst_hbo;\n    bool required;\n    char name[6];' + source.split('typedef struct {\n    uint32_t dst_hbo;\n    bool required;\n    char name[6];', 1)[1].split('/* ---------------------------------------------------------------------', 1)[0]
 header = header[header.index('bool lwip_route_hook_exit_node_in_use'):header.index('/* Enable/disable the per-packet')]
 hook_start = 'static struct netif *route_src_hook(const ip4_addr_t *src, const ip4_addr_t *dest);'
 hook = hook_start + source.split(hook_start, 1)[1].split('/* ---------------------------------------------------------------------', 1)[0]
@@ -77,7 +83,7 @@ typedef struct { uint32_t network; uint8_t prefix_len; } tailscale_accepted_rout
 static tailscale_accepted_route_t tailscale_accepted_routes[TAILSCALE_ACCEPTED_ROUTES_MAX];
 static int tailscale_accepted_routes_count;
 static uint32_t tailscale_exit_node_ip;
-static int32_t tailscale_enabled=1;
+static int32_t tailscale_enabled=1, tailscale_exit_dns;
 static int64_t now_us=5000000;
 static int64_t esp_timer_get_time(void) { return now_us; }
 static int32_t tailscale_lan_bypass, tailscale_accept_routes;
@@ -420,6 +426,19 @@ int main(void) {
     wg.ip.addr=swap32(0x6450463c); expect(0xc0a80402,0x08080808,&wg);
     assert(lwip_route_hook_direct_open(600) && lwip_route_hook_direct_open(0) && !lwip_route_hook_direct_remaining());
     expect(0xc0a80402,0x08080808,&wg);
+    /* DNS relay path: opt-in, only with an exit node, closed during no tunnel. */
+    #define PATH(ip,want,dev) do { char d_[6]="?"; bool r_=lwip_route_hook_dns.device(swap32(ip),d_); \
+        assert(r_==(want) && (!(want) || !strcmp(d_,dev))); } while(0)
+    reset(); netif_default=&wg; tailscale_exit_node_ip=0x6450463d; tailscale_lan_bypass=1;
+    assert(!lwip_route_hook_dns.in_use()); PATH(0x01010101,false,"");                       /* off by default */
+    tailscale_exit_dns=1; assert(lwip_route_hook_dns.in_use());
+    PATH(0x01010101,true,"wg0"); PATH(0xc0a80101,false,""); PATH(0x0a000001,false,"");
+    wg.ip.addr=0; PATH(0x01010101,true,""); wg.ip.addr=swap32(0x6450463c);
+    wg.up=false; PATH(0x01010101,true,""); wg.up=true;
+    assert(lwip_route_hook_direct_open(60) && !lwip_route_hook_dns.in_use()); PATH(0x01010101,false,"");
+    assert(lwip_route_hook_direct_open(0));
+    tailscale_exit_node_ip=0; assert(!lwip_route_hook_dns.in_use()); PATH(0x01010101,false,"");
+    tailscale_exit_dns=0;
     reset(); tailscale_accept_routes=1;
     tailscale_accepted_route_t routes[32], snapshot[32];
     for(int i=0;i<32;i++) routes[i]=(tailscale_accepted_route_t){0x0a000000u+(i<<16),16};
@@ -463,7 +482,7 @@ int main(void) {
 '''
 with tempfile.TemporaryDirectory(prefix='route-hook-') as directory:
     path = Path(directory)
-    (path / 'test.c').write_text(fixture + perf_hooks + header + helpers + hook + diagnostic + napt + tests, encoding='utf-8')
+    (path / 'test.c').write_text(fixture + perf_hooks + header + helpers + hook + diagnostic + dns + napt + tests, encoding='utf-8')
     flags = ['-std=c11', '-pthread', '-Wall', '-Wextra', '-Werror', '-Wno-unused-function', '-Wno-unused-variable']
     if os.environ.get('ROUTE_SANITIZE') == '1':
         flags += ['-fsanitize=address,undefined', '-fno-omit-frame-pointer']

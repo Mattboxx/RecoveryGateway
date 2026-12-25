@@ -40,6 +40,7 @@
 
 #include "lwip_route_hook.h"
 #include "microlink.h"
+#include "dns_relay.h"
 #include "tailscale_config.h"
 #include "tailnet_forward.h"
 #include "tailnet_tcp.h"
@@ -1257,6 +1258,43 @@ void route_explain(uint32_t src_hbo, uint32_t dst_hbo,
     }
     snprintf(out, out_size, "no route");
 }
+
+/* ---------------------------------------------------------------------
+ * DNS relay path with an exit node (opt-in, tailscale_exit_dns). The relay
+ * asks on behalf of clients, but from the gateway's own sockets, which use
+ * the uplink on purpose: with the option on, a query that the client itself
+ * could only send through the tunnel is bound to the tunnel's interface.
+ * --------------------------------------------------------------------- */
+typedef struct {
+    uint32_t dst_hbo;
+    bool required;
+    char name[6];
+} dns_device_query_t;
+
+static void dns_device_cb(void *ctx)
+{
+    dns_device_query_t *q = ctx;
+    q->required = tunnel_required(q->dst_hbo);
+    struct netif *wg = q->required ? find_wg_netif() : NULL;
+    if (wg && netif_is_up(wg)) name_netif(wg, q->name, sizeof q->name);
+}
+
+static bool dns_tunnel_in_use(void)
+{
+    return tailscale_exit_dns && lwip_route_hook_exit_node_in_use() && !lwip_route_hook_direct_remaining();
+}
+
+static bool dns_tunnel_device(uint32_t upstream_nbo, char name[6])
+{
+    if (!dns_tunnel_in_use()) return false;
+    dns_device_query_t q = {.dst_hbo = lwip_ntohl(upstream_nbo), .required = true};
+    /* No answer from the TCP/IP task: hold the query, do not leak it. */
+    if (tcpip_callback_wait(dns_device_cb, &q) != ERR_OK) q.name[0] = 0;
+    memcpy(name, q.name, sizeof q.name);
+    return q.required;
+}
+
+const dns_relay_tunnel_t lwip_route_hook_dns = {.in_use = dns_tunnel_in_use, .device = dns_tunnel_device};
 
 /* ---------------------------------------------------------------------
  * Phase 1.9k: ip_napt_forward wrapper.

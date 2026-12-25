@@ -388,6 +388,7 @@ print('dns relay 3.0.25: EDNS size clamped, oversized answers made truncated rep
 serve_code = (function('static int dns_question_len(') + function('static int dns_skip_name(') + function('static bool dns_edns_clamp(')
               + function('static bool dns_reply_matches(') + function('static int upstream_recv(') + function('static bool tcp_all(')
               + function('static int tcp_read_msg(') + function('static bool tcp_write_msg(') + function('static void tcp_timeouts(')
+              + function('static uint32_t pick_upstream(') + function('static bool tunnel_device(') + function('static int upstream_socket(')
               + function('static int tcp_connect(') + function('static int udp_ask(') + function('static void tcp_serve('))
 SERVE = r"""
 #include <errno.h>
@@ -459,7 +460,34 @@ typedef int (*dns_relay_local_cb_t)(const uint8_t *q, int len, uint8_t *out, int
 typedef uint32_t (*dns_relay_route_cb_t)(const uint8_t *q, int len);
 static volatile dns_relay_local_cb_t s_local_cb;
 static volatile dns_relay_route_cb_t s_route_cb;
-static uint32_t pick_upstream(void) {return 0x0101A8C0;}
+/* The uplink's DHCP resolver is 192.168.1.1. */
+typedef int esp_netif_t;
+typedef struct {struct {int type; union {struct {uint32_t addr;} ip4;} u_addr;} ip;} esp_netif_dns_info_t;
+#define ESP_OK 0
+#define ESP_NETIF_DNS_MAIN 0
+#define ESP_IPADDR_TYPE_V4 0
+static esp_netif_t uplink;
+static esp_netif_t *(*s_uplink_provider)(void);
+static esp_netif_t *esp_netif_get_handle_from_ifkey(const char *k) {(void)k; return &uplink;}
+static int esp_netif_get_dns_info(esp_netif_t *n, int t, esp_netif_dns_info_t *i) {(void)n; (void)t; i->ip.u_addr.ip4.addr = 0x0101A8C0; return ESP_OK;}
+static atomic_uint s_upstream_nbo;
+#define DNS_RELAY_TUNNEL_RESOLVER 0x01010101u
+typedef struct {bool (*in_use)(void); bool (*device)(uint32_t upstream_nbo, char name[6]);} dns_relay_tunnel_t;
+static const dns_relay_tunnel_t *volatile s_tunnel;
+static bool tunnel_on; static const char *tunnel_name = "wg0";
+static bool path_in_use(void) {return tunnel_on;}
+static bool path_device(uint32_t upstream, char name[6])
+{
+    if (!tunnel_on || upstream == 0x0501A8C0) return false;    /* 192.168.1.5: a LAN resolver the operator chose */
+    strcpy(name, tunnel_name); return true;
+}
+static const dns_relay_tunnel_t path = {path_in_use, path_device};
+#define SO_BINDTODEVICE 5
+struct ifreq {char ifr_name[6];};
+#define strlcpy test_strlcpy
+static size_t strlcpy(char *d, const char *s, size_t n) {snprintf(d, n, "%s", s); return strlen(s);}
+static int bound[16], sockets, bind_refused, unbound_sends;
+static uint32_t asked, answers_from = 0x0101A8C0;
 static uint32_t esp_random(void) {return 0xA5A5;}
 static int64_t now_us = 1000000;
 static int64_t esp_timer_get_time(void) {return now_us += 1000;}
@@ -469,17 +497,23 @@ static uint8_t client_out[20000]; static int client_out_len;
 static uint8_t udp_answer[5000]; static int udp_answer_len;
 static int tcp_connects, closes, udp_sends;
 static uint8_t last_udp_query[600]; static int last_udp_len;
-static int socket(int d, int type, int p) {(void)d; (void)p; return type == SOCK_DGRAM ? 7 : 9;}
-static int setsockopt(int f, int l, int o, const void *v, socklen_t n) {(void)f; (void)l; (void)o; (void)v; (void)n; return 0;}
+static int socket(int d, int type, int p) {(void)d; (void)p; sockets++; int f = type == SOCK_DGRAM ? 7 : 9; bound[f] = 0; return f;}
+static int setsockopt(int f, int l, int o, const void *v, socklen_t n)
+{
+    (void)l; (void)n;
+    if (o != SO_BINDTODEVICE) return 0;
+    if (bind_refused || strcmp(((const struct ifreq *)v)->ifr_name, "wg0")) return -1;
+    bound[f] = 1; return 0;
+}
 static int getsockopt(int f, int l, int o, void *v, socklen_t *n) {(void)f; (void)l; (void)o; (void)n; *(int *)v = 0; return 0;}
 static int fcntl(int f, int c, int v) {(void)f; (void)c; (void)v; return 0;}
 static int tcp_connect_ok, tcp_answer_size, up_sent;
 static uint8_t up_query[600]; static int up_query_len; static uint8_t up_reply[20000]; static int up_reply_len, up_reply_pos;
-static int connect(int f, const struct sockaddr *a, socklen_t n) {(void)f; (void)a; (void)n; tcp_connects++; if (tcp_connect_ok) {errno = EINPROGRESS; return -1;} errno = 111; return -1;}
+static int connect(int f, const struct sockaddr *a, socklen_t n) {(void)n; asked = ((const struct sockaddr_in *)a)->sin_addr.s_addr; if (!bound[f]) unbound_sends++; tcp_connects++; if (tcp_connect_ok) {errno = EINPROGRESS; return -1;} errno = 111; return -1;}
 static int select(int n, fd_set *r, fd_set *w, fd_set *e, struct timeval *t) {(void)n; (void)r; (void)w; (void)e; (void)t; return tcp_connect_ok ? 1 : 0;}
 static int close(int f) {(void)f; closes++; return 0;}
 static int sendto(int f, const void *b, size_t n, int fl, const struct sockaddr *a, socklen_t l)
-{(void)f; (void)fl; (void)a; (void)l; udp_sends++; memcpy(last_udp_query, b, n); last_udp_len = (int)n; return (int)n;}
+{(void)fl; (void)l; asked = ((const struct sockaddr_in *)a)->sin_addr.s_addr; if (!bound[f]) unbound_sends++; udp_sends++; memcpy(last_udp_query, b, n); last_udp_len = (int)n; return (int)n;}
 static int recvfrom(int f, void *b, size_t cap, int fl, struct sockaddr *from, socklen_t *fl_)
 {
     (void)f; (void)fl; (void)fl_;
@@ -488,7 +522,7 @@ static int recvfrom(int f, void *b, size_t cap, int fl, struct sockaddr *from, s
     memcpy(b, udp_answer, (size_t)n);
     udp_answer[0] = last_udp_query[0]; udp_answer[1] = last_udp_query[1];   /* the resolver echoes our ID */
     memcpy(b, udp_answer, 2);
-    struct sockaddr_in *s = (struct sockaddr_in *)from; s->sin_addr.s_addr = 0x0101A8C0; s->sin_port = htons(53);
+    struct sockaddr_in *s = (struct sockaddr_in *)from; s->sin_addr.s_addr = answers_from; s->sin_port = htons(53);
     udp_answer_len = 0;
     if (change_epoch_on_udp) atomic_fetch_add(&s_cache_epoch, 1);
     return n;
@@ -596,6 +630,28 @@ int main(void)
     atomic_store(&s_tcp_active, 1);
     tcp_serve(&w, ans);
     CHECK(client_out_len == 2502 && client_out[2] == 0x88 && client_out[3] == 0x88);
+    #define ASK(id, size, tc) do { build(id, "x.example.com"); answer_of(size, tc); w.cache_epoch = atomic_load(&s_cache_epoch); \
+        atomic_store(&s_tcp_active, 1); unbound_sends = 0; udp_sends = tcp_connects = sockets = 0; tcp_serve(&w, ans); \
+        CHECK(atomic_load(&s_tcp_active) == 0); } while (0)
+    /* DNS through the exit node: installed but off, nothing changes. */
+    s_tunnel = &path; ASK(0x9001, 300, false);
+    CHECK(client_out_len == 302 && asked == 0x0101A8C0 && !bound[7]);
+    /* On: not the uplink's resolver, and every socket bound to the tunnel. */
+    tunnel_on = true; answers_from = 0x01010101; ASK(0x9002, 300, false);
+    CHECK(client_out_len == 302 && asked == 0x01010101 && udp_sends == 1 && !unbound_sends);
+    tcp_connect_ok = 1; tcp_answer_size = 6000; ASK(0x9003, 200, true);
+    CHECK(client_out_len == 6002 && tcp_connects == 1 && !unbound_sends);
+    /* The operator's resolver: public through the tunnel, LAN directly. */
+    s_upstream_nbo = answers_from = 0x08080808; ASK(0x9004, 300, false);
+    CHECK(client_out_len == 302 && asked == 0x08080808 && !unbound_sends);
+    s_upstream_nbo = answers_from = 0x0501A8C0; ASK(0x9005, 300, false);
+    CHECK(client_out_len == 302 && asked == 0x0501A8C0 && unbound_sends == 1);
+    s_upstream_nbo = 0;
+    /* No tunnel, or it goes away before the bind: nothing is sent at all. */
+    tunnel_name = ""; ASK(0x9006, 300, false);
+    CHECK(client_out_len == 0 && !udp_sends && !tcp_connects && !sockets);
+    tunnel_name = "wg0"; bind_refused = 1; closes = 0; ASK(0x9007, 300, false);
+    CHECK(client_out_len == 0 && !udp_sends && !tcp_connects && sockets == 2 && closes == 3);
     puts("tcp serve ok");
     return 0;
 }
@@ -620,6 +676,14 @@ assert served.returncode == 0 and 'tcp serve ok' in served.stdout, (served.retur
 old = 'rl = udp_ask(upstream, w->q, qlen, answer, DNS_UDP_LARGE_ANSWER);'
 assert old in serve_code
 assert run_serve(serve_code.replace(old, 'rl = 0;')).returncode != 0, 'TCP-only upstream must fail'
+for old, new in (('if (fd < 0 || !tunnel) return fd;', 'return fd;'),
+                 ('if (tunnel && !name[0]) return -1;', 'if (tunnel && !name[0]) tunnel = false;'),
+                 ('if (tunnel && tunnel->in_use()) return DNS_RELAY_TUNNEL_RESOLVER;', '')):
+    assert old in serve_code, old
+    assert run_serve(serve_code.replace(old, new)).returncode != 0, 'DNS leak mutant survived: ' + old
+# The UDP worker: same socket helper; a tunnel socket is never reused for the uplink or the reverse.
+assert 'if (up >= 0 && (tunnel || up_tunnel)) { close(up); up = -1; }' in worker
+assert 'up = upstream_socket(SOCK_DGRAM, IPPROTO_UDP, tunnel, device);' in worker and ' socket(AF' not in worker
 print('dns relay tcp: UDP first with a 4 KB buffer, whole answer to the TCP client, TCP upstream only when truncated, local names, bounded')
 
 STARTUP = r"""

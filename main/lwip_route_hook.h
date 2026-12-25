@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "dns_relay.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -27,6 +28,9 @@ bool lwip_route_hook_exit_node_in_use(void);
 #define LWIP_ROUTE_DIRECT_MAX_S 600u
 bool lwip_route_hook_direct_open(uint32_t seconds);
 uint32_t lwip_route_hook_direct_remaining(void);   /* seconds left; 0 = closed */
+
+/* The DNS relay's path with an exit node (setting tailscale_exit_dns). */
+extern const dns_relay_tunnel_t lwip_route_hook_dns;
 
 /* Enable/disable the per-packet [ROUTE_HOOK] WARN trace at runtime. OFF at
  * boot — it's high-volume and carries no wedge signal. Turn it on only for a

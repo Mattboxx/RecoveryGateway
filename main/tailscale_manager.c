@@ -86,6 +86,7 @@ _Static_assert(CONTROL_LOSS_KEEP == ML_POLICY_LOSS_KEEP && CONTROL_LOSS_BOUNDED 
                && CONTROL_LOSS_STRICT == ML_POLICY_LOSS_STRICT, "control-loss mode values");
 int32_t tailscale_default_derp_region = 0;        /* 0 = unset → Frankfurt fallback in microlink */
 int32_t tailscale_lan_bypass = 1;                  /* 1 = exit-node lets LAN egress via STA, like tailscale --exit-node-allow-lan-access */
+int32_t tailscale_exit_dns = 0;                    /* opt-in: DNS relay queries through the exit node */
 int32_t tailscale_accept_routes = 0;               /* 0 = default; 1 = honour subnet routes advertised by peers (tailscale --accept-routes) */
 int32_t tailscale_snat_subnet_routes = 0;          /* 0 = default OFF; 1 = SNAT tunnel→STA forwarded subnet-route/exit-node-server traffic to our STA IP (tailscale --snat-subnet-routes), so upstream hosts can reply without a route back to the tailnet */
 
@@ -344,6 +345,9 @@ void tailscale_init(void)
     }
     if (nvs_param_get_int("ts_lan_bp", &v) == ESP_OK) {
         tailscale_lan_bypass = (v ? 1 : 0);
+    }
+    if (nvs_param_get_int("ts_exit_dns", &v) == ESP_OK) {
+        tailscale_exit_dns = (v ? 1 : 0);
     }
     if (nvs_param_get_int("ts_acpt_rt", &v) == ESP_OK) {
         tailscale_accept_routes = (v ? 1 : 0);

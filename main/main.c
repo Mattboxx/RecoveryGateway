@@ -1250,6 +1250,7 @@ void app_main(void)
      * (re-)bind. Loads enable + upstream-override from NVS itself. */
     dns_relay_set_uplink_provider(uplink_internet_netif);
     dns_relay_set_state_cb(dns_relay_state_cb);
+    dns_relay_set_tunnel(&lwip_route_hook_dns);   /* inert unless exit-node DNS is switched on */
     dns_relay_init();
     tailnet_names_init();   /* off by default: the relay is unchanged */
 
