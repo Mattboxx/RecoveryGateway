@@ -15,7 +15,12 @@ ignored `build/development-3.1.11/fd781bb/`; provenance PASS; 76.5% of the slot.
 - `tailnet_sdk` also sends a client packet through the actual lwIP forwarding:
   it leaves on the uplink normally and is dropped when it needs the tunnel.
 - DNS sockets, NAT decision and route withdrawal: host tests with mutants.
-- **Pending on hardware:** everything. In particular the block during a real
+- Board A, web OTA from 3.1.10: boot confirmed (state 2), Tailnet connected,
+  internal RAM 44.9 KB free (44.5 KB on 3.1.10), boot minimum 29.6 KB as in
+  3.1.10. The direct-access endpoint refuses values outside 0 to 600, a request
+  without an exit node and one without a login; exit-node DNS is off after the
+  update.
+- **Pending on hardware:** the block during a real
   start, DNS through a real exit node, a real captive portal, a real symmetric
   NAT and a subnet route withdrawn by a real peer.
 
