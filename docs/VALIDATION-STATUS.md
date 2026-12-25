@@ -20,9 +20,18 @@ ignored `build/development-3.1.11/fd781bb/`; provenance PASS; 76.5% of the slot.
   3.1.10. The direct-access endpoint refuses values outside 0 to 600, a request
   without an exit node and one without a login; exit-node DNS is off after the
   update.
-- **Pending on hardware:** the block during a real
-  start, DNS through a real exit node, a real captive portal, a real symmetric
-  NAT and a subnet route withdrawn by a real peer.
+- Board A with a real exit node and exit-node DNS on, over one restart: from 4 s
+  after the start a client's Internet packet was reported "needs the tunnel,
+  which is down -> dropped"; the direct-access window switched it to the uplink
+  and closing it blocked it again; from 9 s it went to the tunnel, Tailnet
+  connected at 12 s. Internal RAM 39.5 KB free 27 s after the start (static use
+  is 16 B more than 3.1.10). Previous settings restored and confirmed.
+- **Limits:** this is the board's own routing decision (`/api/tools/route`, same
+  rule as the hook); no client was connected, so no real client packet or DNS
+  query was observed.
+- **Pending on hardware:** real client traffic and DNS through an exit node, a
+  real captive portal, a real symmetric NAT and a subnet route withdrawn by a
+  real peer.
 
 ## 3.1.10: flash write protection on XMC boards, router check before device alerts (2026-12-22, released as Latest: PR 73, merge ca019db)
 

@@ -4,9 +4,9 @@
 
 Branch `feat/3.1.11` here and in `external/microlink` (`4aa5af7`, not pushed).
 Scope in CHANGELOG and ADR-039, upstream review in
-`docs/UPSTREAM-0.1.52-REVIEW.md`, records in VALIDATION-STATUS. Next: base
-checks on board A with the archived `fd781bb` image; an exit-node run changes
-settings and needs the owner's go-ahead. Publication needs the owner.
+`docs/UPSTREAM-0.1.52-REVIEW.md`, records in VALIDATION-STATUS. Board A runs
+the archived `fd781bb` image; base checks and one exit-node start passed. Next:
+publication, only when the owner asks.
 
 ## Current release: 3.1.10 (2026-12-22)
 
