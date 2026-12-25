@@ -420,6 +420,13 @@ bool lwip_route_hook_exit_node_in_use(void)
     return tailscale_enabled && tailscale_exit_node_ip != 0;
 }
 
+bool lwip_route_hook_exit_blocked(void)
+{
+    if (!lwip_route_hook_exit_node_in_use() || lwip_route_hook_direct_remaining()) return false;
+    struct netif *wg = find_wg_netif();
+    return !wg || !netif_is_up(wg);
+}
+
 /* An interface that leaves the gateway outside the tunnel: Wi-Fi station,
  * Ethernet, PPP or a USB network. "lo" is lwIP's loopback. */
 static inline bool netif_is_uplink(const struct netif *n)

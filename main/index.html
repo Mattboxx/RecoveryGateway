@@ -2615,6 +2615,13 @@
               <span class="stat-label">Exit node in use</span>
               <span class="stat-value mono text-muted" id="ts-exit">—</span>
             </div>
+            <div id="ts-direct" style="display:none; padding:0.6rem 0;">
+              <p class="form-hint" id="ts-direct-blocked" style="margin:0 0 0.5rem 0;">The tunnel is not up yet: Internet access of connected devices is blocked, so nothing leaves outside the exit node.</p>
+              <p class="form-hint" id="ts-direct-offer" style="margin:0 0 0.5rem 0;">If this Wi-Fi asks to sign in on a web page (hotel, train), allow direct access and open any site on a connected device.</p>
+              <p class="form-hint" id="ts-direct-open" style="margin:0 0 0.5rem 0; color:var(--warning);"><span>Direct access is open: connected devices use this network, not the exit node. Minutes left:</span> <strong id="ts-direct-left"></strong></p>
+              <button type="button" class="btn btn-secondary btn-sm" id="ts-direct-on">Allow direct access for 10 minutes</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="ts-direct-off">Close direct access</button>
+            </div>
             <div class="stat-row">
               <span class="stat-label">DERP home</span>
               <span class="stat-value mono" id="ts-derp-home" title="The DERP relay region this node is homed to (used for control-plane + relayed peer traffic).">—</span>
@@ -3448,6 +3455,13 @@
               <input type="checkbox" id="ts-lan-bypass" checked><span class="feature-switch-track" aria-hidden="true"></span><span>LAN bypass when using an exit node</span>
             </label>
             <span class="form-hint">RFC1918 destinations stay on the local LAN even when an exit node is selected.</span>
+          </div>
+
+          <div class="form-group">
+            <label class="feature-switch">
+              <input type="checkbox" id="ts-exit-dns"><span class="feature-switch-track" aria-hidden="true"></span><span>DNS through the exit node</span>
+            </label>
+            <span class="form-hint">Off: names are looked up on the local network, which can see them. On: with an exit node selected, the DNS relay asks through the tunnel, using the relay's own resolver or 1.1.1.1 when none is set. Names known only to your home router then stop working. Needs the DNS relay.</span>
           </div>
 
           <details class="form-group" id="ts-loss-box">
@@ -5286,6 +5300,36 @@
       element.classList.toggle('feature-disabled', !enabled);
     }
 
+    /* Exit node selected but not usable yet: say that connected devices are
+     * blocked and offer the direct-access window for a Wi-Fi sign-in page. */
+    function renderDirectAccess(ts) {
+      var left = ts.direct_access_min || 0, open = left > 0;
+      var show = function (id, on) { document.getElementById(id).style.display = on ? '' : 'none'; };
+      show('ts-direct', !!ts.exit_node_ip && (open || !!ts.exit_blocked || !ts.connected));
+      show('ts-direct-blocked', !open && !!ts.exit_blocked);
+      show('ts-direct-offer', !open);
+      show('ts-direct-on', !open);
+      show('ts-direct-open', open);
+      show('ts-direct-off', open);
+      document.getElementById('ts-direct-left').textContent = String(left);
+    }
+    function setDirectAccess(seconds) {
+      apiFetch('/api/tailscale/direct', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seconds: seconds })
+      }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function (d) {
+          renderDirectAccess({ exit_node_ip: true, connected: false, direct_access_min: d.direct_access_min });
+          showToast('success', seconds ? 'Direct access open' : 'Direct access closed', '', 4000);
+        })
+        .catch(function (e) { showToast('error', 'Direct access not changed', e && e.message ? e.message : 'unknown error', 6000); });
+    }
+    document.getElementById('ts-direct-on').addEventListener('click', function () {
+      showConfirm('Allow direct access?',
+        'For 10 minutes connected devices use this network directly, not the exit node: websites see this connection and its operator can see where they connect. It ends by itself.',
+        function () { setDirectAccess(600); }, { confirmText: 'Allow' });
+    });
+    document.getElementById('ts-direct-off').addEventListener('click', function () { setDirectAccess(0); });
+
     function applyStatus(data) {
       window.s_last_status = data || {};
       var ul = data.uplink || data.sta || {};
@@ -5510,6 +5554,7 @@
       advExitEl.textContent = ts.advertise_exit_node ? 'Enabled' : 'Disabled';
       advExitEl.style.color = ts.advertise_exit_node ? 'var(--success)' : 'var(--fg-muted)';
       document.getElementById('ts-exit').textContent     = ts.exit_node_ip || '—';
+      renderDirectAccess(ts);
       /* Identity badge — persistent (green) means the device has a
        * stable node-key from NVS; fresh (yellow) means the keys were
        * generated this boot. pubkey prefix gives the operator something
@@ -9882,6 +9927,7 @@
           document.getElementById('ts-routes').value        = s.advertise_routes || '';
           document.getElementById('ts-accept-routes').checked = !!s.accept_routes;
           document.getElementById('ts-lan-bypass').checked    = !!s.lan_bypass;
+          document.getElementById('ts-exit-dns').checked      = !!s.exit_node_dns;
           document.getElementById('ts-snat').checked          = !!s.snat_subnet_routes;
           var pqBox = document.getElementById('ts-pq-handshake');
           pqBox.checked  = !!s.pq_handshake;
@@ -10090,7 +10136,7 @@
 
     /* Dirty-track and wiring. */
     ['ts_enabled_on', 'ts-auth-key', 'ts-hostname', 'ts-login', 'ts-ipn-version', 'ts-adv-ap',
-     'ts-routes', 'ts-accept-routes', 'ts-lan-bypass', 'ts-snat', 'ts-advertise-exit', 'ts-exit-node',
+     'ts-routes', 'ts-accept-routes', 'ts-lan-bypass', 'ts-exit-dns', 'ts-snat', 'ts-advertise-exit', 'ts-exit-node',
      'ts-4via6-enabled', 'ts-4via6-lan', 'ts-4via6-site', 'ts-pq-handshake'
     ].forEach(function (id) {
       var el = document.getElementById(id);
@@ -10322,6 +10368,7 @@
           advertise_routes:  document.getElementById('ts-routes').value,
           accept_routes:     document.getElementById('ts-accept-routes').checked,
           lan_bypass:        document.getElementById('ts-lan-bypass').checked,
+          exit_node_dns:     document.getElementById('ts-exit-dns').checked,
           snat_subnet_routes: document.getElementById('ts-snat').checked,
           pq_handshake:      document.getElementById('ts-pq-handshake').checked,
           control_loss_mode: document.getElementById('ts-loss-mode').value,

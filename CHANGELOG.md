@@ -4,6 +4,34 @@ All notable changes to this project are documented here. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.1.11] - Unreleased
+
+### Security
+
+- With an exit node selected, traffic of connected devices could leave through
+  the normal Internet connection while the tunnel did not exist yet, typically
+  from a start until the Tailnet answered. It is now blocked until the tunnel
+  is up. The same applies to Tailnet addresses and accepted subnet routes.
+  Private addresses still stay on the local network with LAN bypass on.
+
+### Added
+
+- *Allow direct access for 10 minutes*, on the Status page while an exit node
+  is selected and the Tailnet is not connected: lets a connected device open
+  the sign-in page of a hotel or train Wi-Fi. It asks for confirmation, ends by
+  itself, can be closed earlier and is never saved.
+- Optional *DNS through the exit node* (Tailscale → Options), off by default:
+  the DNS relay asks through the tunnel instead of the local network, and
+  sends nothing while the tunnel is down.
+
+### Fixed
+
+- The NAT type reported to the Tailnet could be wrong: two answers of the same
+  server counted as a comparison. It now needs two different servers, and is
+  checked again when the public address changes.
+- A subnet route that a device stops advertising, or that moves to another
+  device, now leaves the old device without a restart.
+
 ## [3.1.10] - 2026-12-22
 
 ### Fixed

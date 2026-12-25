@@ -2,6 +2,29 @@
 
 Decisions are explicit, revisable with evidence and never remove approved scope.
 
+## ADR-039 — Exit node closed without a tunnel; opt-in tunnel DNS (2026-12-25)
+
+- **Problem:** the route hook had no tunnel interface to return before the
+  control plane answered, so lwIP fell back to the default route and forwarded
+  clients' packets to the uplink, although an exit node was selected.
+- **Decision:** the forward wrapper returns `ERR_RTE` for a packet that needs
+  the tunnel and is about to leave through an uplink. It covers the exit node,
+  Tailnet addresses and accepted routes, with the same LAN-bypass and on-link
+  exceptions as the hook. The gateway's own sockets are unchanged: they must
+  reach the control plane and DERP.
+- **Direct access:** the operator can open a window of at most 600 s, kept in
+  RAM only. No automatic captive-portal detection: a network that fakes a
+  portal could otherwise switch the protection off.
+- **DNS:** the relay's own queries used the uplink. Sending them through the
+  tunnel is opt-in because names known only to the home router stop resolving.
+  Sockets are bound to the tunnel interface, so a query cannot fall back to the
+  uplink if the tunnel goes away. An uplink resolver is often not reachable
+  from the exit node; without a configured one the relay uses `1.1.1.1`. The
+  operator selects this with the option, whose text names the resolver.
+- **Not adopted:** a different random WireGuard port per device (would break
+  existing manual port forwards) and accepted routes saved in flash (writes).
+- Based on the upstream fix for GHSA-gr8g-6947-48rm, reported by tburman.
+
 ## ADR-038 — Exclusive flash writes on XMC boards (2026-12-22)
 
 Evidence: a remote board (XMC flash, JEDEC 0x204018) panicked spontaneously

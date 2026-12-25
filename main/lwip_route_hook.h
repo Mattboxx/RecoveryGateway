@@ -21,6 +21,10 @@ bool lwip_route_hook_supervisor_degraded(void);
  * addresses uses the tunnel or is dropped. */
 bool lwip_route_hook_exit_node_in_use(void);
 
+/* An exit node is in use, the tunnel is not up and the window below is closed:
+ * Internet traffic of connected devices is being dropped. */
+bool lwip_route_hook_exit_blocked(void);
+
 /* Direct-access window for a Wi-Fi sign-in page: for `seconds` (0 closes it)
  * forwarded traffic uses the uplink instead of the exit node. Never opens by
  * itself, not kept across a restart. False when out of range or when no exit
