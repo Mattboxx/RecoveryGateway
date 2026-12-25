@@ -5,8 +5,11 @@
 Branch `feat/3.1.11` here and in `external/microlink` (`4aa5af7`, not pushed).
 Scope in CHANGELOG and ADR-039, upstream review in
 `docs/UPSTREAM-0.1.52-REVIEW.md`, records in VALIDATION-STATUS. Board A runs
-the archived `fd781bb` image; base checks and one exit-node start passed. Next:
-publication, only when the owner asks.
+the archived `fd781bb` image; client tests through its access point passed.
+The owner asked for publication on 2026-12-25: package, PR, release, Pages.
+Later, with an exit node in use: find why replies are lost in the first 10 to
+30 s and why only about 34 KB of internal RAM stay free (both also in 3.1.10).
+Compare versions in a balanced or random order.
 
 ## Current release: 3.1.10 (2026-12-22)
 

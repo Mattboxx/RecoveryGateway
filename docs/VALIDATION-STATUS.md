@@ -8,10 +8,10 @@ bc31750332b17a1b34046d888241559742674c815271d3171f154046018c07a4, ELF
 260ad783f62a4bb2a5b79d86fff252aa2ba1029570f12b75d31e974657b9d1af; archive in
 ignored `build/development-3.1.11/fd781bb/`; provenance PASS; 76.5% of the slot.
 
-- Offline `validate_all.py --browser`: 191 of 193 passed. `runtime_recovery`
-  and `tailnet_sdk` failed to compile because their fixtures did not know the
-  new functions; updated, both pass on a rerun. The whole campaign was not
-  repeated. Host sanitizers not run here (no Linux host).
+- Offline `validate_all.py --browser` at `61cc2cb`: 193 of 193 passed. (A first
+  run at `fd781bb` passed 191; `runtime_recovery` and `tailnet_sdk` did not
+  compile until their fixtures knew the new functions.) Host sanitizers not run
+  here (no Linux host).
 - `tailnet_sdk` also sends a client packet through the actual lwIP forwarding:
   it leaves on the uplink normally and is dropped when it needs the tunnel.
 - DNS sockets, NAT decision and route withdrawal: host tests with mutants.
@@ -26,12 +26,35 @@ ignored `build/development-3.1.11/fd781bb/`; provenance PASS; 76.5% of the slot.
   and closing it blocked it again; from 9 s it went to the tunnel, Tailnet
   connected at 12 s. Internal RAM 39.5 KB free 27 s after the start (static use
   is 16 B more than 3.1.10). Previous settings restored and confirmed.
-- **Limits:** this is the board's own routing decision (`/api/tools/route`, same
-  rule as the hook); no client was connected, so no real client packet or DNS
-  query was observed.
-- **Pending on hardware:** real client traffic and DNS through an exit node, a
-  real captive portal, a real symmetric NAT and a subnet route withdrawn by a
-  real peer.
+- **Real client on board A** (a Windows PC on its access point, sockets bound to
+  that address), three runs, the tunnel held down with an unreachable login
+  server: TCP, UDP, ICMP and relayed DNS got no answer while the home LAN stayed
+  reachable. With the direct-access window open a web page loaded from the home
+  address. After closing it everything was blocked again and a connection opened
+  during the window got no answer.
+- Start of the tunnel: the exit nodes of this Tailnet share the home public
+  address, so addresses cannot tell the two paths apart. In the one run with an
+  ICMP TTL observer, direct replies (TTL 56) were seen only in the window; all
+  replies after it had the exit node's TTL (63). UDP and TCP at that moment were
+  not told apart.
+- Exit-node DNS on: relayed queries answered through the relay with the tunnel
+  up, none without it.
+- **Exit node with one client, compared with 3.1.10** (same board, PC and exit
+  node; 50 s from the connection, short reply limits; 7 runs of 3.1.11, 8 of
+  3.1.10). Both lose replies in the first 10 to 30 s and log failed sends (no
+  buffers) under load. Internal RAM the same: 33.3 to 34.2 KB against 33.3 to
+  34.2 KB free, below the 40 KB target in this mode on both. 1 MB downloads: 14
+  of 14 against 15 of 16 completed. One earlier 3.1.11 download outside this
+  comparison returned nothing.
+  Mean ICMP answered 53% against 74%, UDP 85% against 92%, TCP 91% against 97%.
+  The first run of each series was always 3.1.11, right after the board changed
+  from offering to using an exit node, and was the worst (30 to 53%). Runs
+  directly after an install: 73% (3 runs) against 64% (4). No code path was
+  found that adds loss with the tunnel up. The data show no regression but do
+  not exclude a small one: the order of the runs was not balanced.
+- Settings restored and confirmed after every run; board A runs `fd781bb`.
+- **Not tested on hardware** (owner's decision for this release): a real captive
+  portal, a real symmetric NAT and a subnet route withdrawn by a real peer.
 
 ## 3.1.10: flash write protection on XMC boards, router check before device alerts (2026-12-22, released as Latest: PR 73, merge ca019db)
 
