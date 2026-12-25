@@ -36,6 +36,7 @@ CODE = ''.join(function(sig) for sig in (
     'static struct wireguard_peer *peer_lookup_by_allowed_ip(',
     'static void retire_endpoint_for_host_route(',
     'static bool peer_add_ip(',
+    'static int peer_keep_ips(',
 ))
 
 PROGRAM = r'''
@@ -72,6 +73,7 @@ struct wireguard_peer {
 };
 struct wireguard_device {struct wireguard_peer peers[WIREGUARD_MAX_PEERS];
     struct wireguard_allowed_ip (*extra_ips)[WIREGUARD_EXTRA_SRC_IPS];uint8_t extra_count[WIREGUARD_MAX_PEERS];};
+struct wireguardif_range {ip_addr_t ip,mask;};
 static int alloc_fail;
 static void *heap_caps_calloc(size_t n,size_t s,int caps){(void)caps;return alloc_fail?NULL:calloc(n,s);}
 #define calloc(n,s) (alloc_fail?NULL:(calloc)(n,s))
@@ -109,6 +111,18 @@ int main(void){
     memset(&d.peers[0],0,sizeof d.peers[0]);
     assert(owner(&d,0xC0A80105)==-1&&owner(&d,0xC0A80325)==-1&&owner(&d,0xC0A80305)==1);
     d.peers[0].valid=true;assert(peer_allowed_count(&d,0)==2&&add(&d,0,0x64400009,32)&&owner(&d,0x64400009)==0);
+    /* A netmap update: withdrawn routes go, freed slots are used again, and a
+     * subnet that moved to another peer is found there. */
+    struct wireguardif_range keep[2]={{A(0x64400002),A(M(32))},{A(0xAC100000),A(M(16))}};
+    uint8_t before=d.extra_count[1];
+    assert(peer_keep_ips(&d,1,keep,2)==1&&owner(&d,0xC0A80305)==-1&&owner(&d,0xAC10FF01)==1&&owner(&d,0x64400002)==1);
+    assert(add(&d,3,0xC0A80300,28)&&owner(&d,0xC0A80305)==3);
+    assert(peer_keep_ips(&d,1,keep,2)==0&&peer_keep_ips(&d,1,keep,1)==1&&owner(&d,0xAC10FF01)==-1);
+    for(int round=0;round<100;round++){                          /* no slot leak */
+        assert(add(&d,1,0xAC100000u|(uint32_t)((round&7)<<16),16)&&add(&d,1,0x0B000000u|(uint32_t)(round<<8),24));
+        assert(peer_keep_ips(&d,1,keep,1)==2);
+    }
+    assert(d.extra_count[1]<=before+1&&owner(&d,0x64400002)==1&&owner(&d,0x0A1D0001)==2);
     free(d.extra_ips);
     puts("PASS: actual WG allowed IPs: own /32 + exit + 5 subnets on one peer, 32 per peer, LPM across inline/extra entries of different peers, OOM keeps inline, removal clears extras");
     return 0;

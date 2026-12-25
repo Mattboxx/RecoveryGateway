@@ -47,6 +47,7 @@ DRIVERS+=['power_diagnostics','power_diagnostics_ui']
 DRIVERS+=['wifi_lease']
 DRIVERS+=['wifi_scan']
 DRIVERS+=['heartbeat']
+DRIVERS+=['nat_check']
 # Drivers own their compiler switches. Discover their literal environment
 # lookups so new fixture switches do not need a second registry.
 SANITIZER_GET = re.compile(r"""\b(?:os\.environ\.get|os\.getenv)\(\s*['"]([A-Z][A-Z0-9_]*_SANITIZE)['"]""")
