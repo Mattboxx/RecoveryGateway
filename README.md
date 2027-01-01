@@ -30,6 +30,8 @@ Tailscale to use Wake-on-LAN or the backup uplinks.
 [Setup guide](docs/GETTING-STARTED.md) ·
 [Website](https://mattboxx.github.io/RecoveryGateway/)
 
+**Help expand hardware support.** Sponsorships fund real-device testing, broader ESP32 board compatibility and new features. [Join the 10 monthly sponsors goal](https://github.com/sponsors/Mattboxx) or [support the hardware fund](https://ko-fi.com/mattboxx). RecoveryGateway remains free and open source.
+
 </div>
 
 ## What you can do
